@@ -375,7 +375,7 @@ source = "https://cli.sentry.dev"
 
 Any bare `https://` URL that doesn't match GitHub or GitLab patterns is treated as a well-known source candidate. If the well-known endpoint doesn't exist, the error message suggests using the `git:` prefix.
 
-Skills are cached locally with the same 24h TTL as git sources. On fetch failure with existing cache, stale cache is used (same offline behavior as git).
+Skills are cached locally and refreshed after 24 hours. If a refresh fails, the stale cache is used.
 
 #### `git:<url>` -- non-GitHub git
 
@@ -553,7 +553,7 @@ dotagents install
 **Behavior:**
 1. Read `agents.toml`
 2. For each skill:
-   a. Resolve source (check cache with TTL-based refresh, clone/fetch if needed)
+   a. Resolve source (clone it, or fetch the cached clone)
    b. Discover skill within the repo
    c. Copy the skill directory into the selected scope's managed skills directory
 3. Resolve configured subagents
@@ -887,124 +887,3 @@ For each target in the array, dotagents creates `<target>/skills/ -> .agents/ski
 - If `<target>/skills/` exists as a real directory, contents are migrated into `.agents/skills/` and replaced with a symlink
 - If `<target>/skills/` is already a correct symlink, no action needed
 - `dotagents sync` verifies and repairs broken symlinks
-
----
-
-## Project Source Layout
-
-```
-dotagents/
-  AGENTS.md                  # Agent instructions
-  agents.toml                # Self-dogfooding
-  agents.lock                # Tracks managed skills, subagents, and plugins (gitignored)
-  warden.toml                # Warden config for code analysis
-  package.json               # pnpm workspace root
-  pnpm-workspace.yaml
-  specs/
-    SPEC.md                  # This file
-  docs/                      # Next.js docs site
-  packages/
-    dotagents/               # @sentry/dotagents CLI and host library
-      src/
-        index.ts             # Host public API re-exports
-        scope.ts             # Project/user scope resolution
-        cli/
-          index.ts           # CLI entry point, command routing
-          update-notifier.ts # npm update check
-          commands/
-            init.ts
-            install.ts
-            add.ts
-            remove.ts
-            sync.ts
-            list.ts
-            mcp.ts
-            trust.ts
-            doctor.ts
-        targets/
-          types.ts           # Target agent interfaces and MCP/hook declarations
-          registry.ts        # Target registry (claude, cursor, codex, vscode, opencode, copilot)
-          definitions/       # Per-target definitions
-          mcp-writer.ts      # MCP config file generation per target
-          hook-writer.ts     # Hook config file generation per target
-          paths.ts           # Target config path resolution
-          errors.ts          # Target-specific error types
-        subagents/
-          types.ts           # Subagent declaration and runtime projection types
-          identity.ts        # Runtime subagent identity parsing
-          store.ts           # Canonical installed subagent loading/writing
-          writer.ts          # Runtime subagent config generation
-          format.ts          # Subagent serialization and managed markers
-        plugins/
-          schema.ts          # Plugin manifest schema
-          store.ts           # Canonical installed plugin loading/writing
-          targets.ts         # Plugin target selection and validation
-          runtime/           # Target-specific plugin runtime projection
-        agents/
-          index.ts           # Compatibility re-export barrel
-        config/              # agents.toml schema, loader, writer
-        lockfile/            # agents.lock schema, loader, writer
-        symlinks/            # Symlink create/verify/repair
-        gitignore/           # .agents/.gitignore generation
-        utils/               # Host-local helpers
-    dotagents-lib/           # @sentry/dotagents-lib reusable core
-      src/
-        index.ts             # Library public API
-        skills/              # SKILL.md loader, discovery, resolver
-        plugins/             # Plugin manifests, discovery, resolution
-        sources/             # git, cache, local, well-known source handling
-        trust/               # Trust policy validation
-        utils/               # exec and filesystem helpers
-```
-
-## Dependencies
-
-### Runtime
-
-| Package | Purpose |
-|---------|---------|
-| `smol-toml` | TOML parsing and serialization |
-| `zod` | Runtime schema validation (v4, imported as `zod/v4`) |
-| `chalk` | Terminal colors |
-| `@clack/prompts` | Interactive CLI prompts |
-| `yaml` | SKILL.md frontmatter parsing in `@sentry/dotagents-lib` |
-
-### Dev
-
-| Package | Purpose |
-|---------|---------|
-| `typescript` | Type checking (strict mode) |
-| `vitest` | Testing framework |
-| `oxlint` | Linting (with `--deny-warnings`) |
-| `tsx` | Dev-time TypeScript execution |
-| `simple-git-hooks` | Pre-commit hook management |
-| `lint-staged` | Run oxlint on staged files |
-| `@types/node` | Node.js type definitions |
-
-No git library -- dotagents uses the `git` CLI directly with non-interactive mode. SKILL.md frontmatter is parsed with the `yaml` package.
-
-## Build and Distribution
-
-### Development
-
-```bash
-pnpm dev -- init          # Run via tsx
-npx tsx packages/dotagents/src/cli/index.ts  # Direct execution
-```
-
-### Package Build
-
-```bash
-pnpm build
-```
-
-Both workspace packages build TypeScript into `dist/`. The CLI package exposes `dist/cli/index.js` as the `dotagents` binary.
-
-### Distribution
-
-npm is the supported distribution channel:
-
-```bash
-npm install -g @sentry/dotagents
-npx @sentry/dotagents <command>
-```
