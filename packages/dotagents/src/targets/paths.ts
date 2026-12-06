@@ -44,6 +44,8 @@ export function getUserMcpTarget(agentId: string): UserMcpTarget {
     }
     case "antigravity":
       return { filePath: join(home, ".gemini", "config", "mcp_config.json"), shared: true };
+    case "augment":
+      return { filePath: join(home, ".augment", "settings.json"), shared: true };
     default:
       throw new Error(`Unknown agent for user-scope MCP: ${agentId}`);
   }
