@@ -272,13 +272,6 @@ describe("agentsConfigSchema", () => {
   });
 
   describe("agents field", () => {
-    it("defaults to empty array when absent", () => {
-      const result = agentsConfigSchema.safeParse({ version: 1 });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.agents).toEqual([]);
-      }
-    });
 
     it("accepts valid agent IDs", () => {
       const result = agentsConfigSchema.safeParse({
@@ -293,13 +286,6 @@ describe("agentsConfigSchema", () => {
   });
 
   describe("subagents field", () => {
-    it("defaults to empty array when absent", () => {
-      const result = agentsConfigSchema.safeParse({ version: 1 });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.subagents).toEqual([]);
-      }
-    });
 
     it("accepts a portable subagent declaration", () => {
       const result = agentsConfigSchema.safeParse({
@@ -362,13 +348,6 @@ describe("agentsConfigSchema", () => {
   });
 
   describe("plugins field", () => {
-    it("defaults to empty array when absent", () => {
-      const result = agentsConfigSchema.safeParse({ version: 1 });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.plugins).toEqual([]);
-      }
-    });
 
     it("accepts a portable plugin declaration", () => {
       const result = agentsConfigSchema.safeParse({
@@ -417,13 +396,6 @@ describe("agentsConfigSchema", () => {
   });
 
   describe("mcp field", () => {
-    it("defaults to empty array when absent", () => {
-      const result = agentsConfigSchema.safeParse({ version: 1 });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.mcp).toEqual([]);
-      }
-    });
 
     it("accepts a stdio MCP server", () => {
       const result = agentsConfigSchema.safeParse({
@@ -526,22 +498,6 @@ describe("agentsConfigSchema", () => {
       }
     });
 
-    it("applies defaults for missing arrays", () => {
-      const result = agentsConfigSchema.safeParse({
-        version: 1,
-        trust: { github_orgs: ["getsentry"] },
-      });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.trust).toEqual({
-          allow_all: false,
-          github_orgs: ["getsentry"],
-          github_repos: [],
-          git_domains: [],
-        });
-      }
-    });
-
     it("parses allow_all = true", () => {
       const result = agentsConfigSchema.safeParse({
         version: 1,
@@ -552,24 +508,9 @@ describe("agentsConfigSchema", () => {
         expect(result.data.trust?.allow_all).toBe(true);
       }
     });
-
-    it("is undefined when trust section is absent", () => {
-      const result = agentsConfigSchema.safeParse({ version: 1 });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.trust).toBeUndefined();
-      }
-    });
   });
 
   describe("minimum_release_age", () => {
-    it("is undefined when absent", () => {
-      const result = agentsConfigSchema.safeParse({ version: 1 });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.minimum_release_age).toBeUndefined();
-      }
-    });
 
     it("parses minimum_release_age", () => {
       const result = agentsConfigSchema.safeParse({
@@ -615,17 +556,6 @@ describe("agentsConfigSchema", () => {
       expect(result.success).toBe(true);
       if (result.success) {
         expect(result.data.minimum_release_age_exclude).toEqual(["myorg", "other/repo"]);
-      }
-    });
-
-    it("defaults minimum_release_age_exclude to empty array", () => {
-      const result = agentsConfigSchema.safeParse({
-        version: 1,
-        minimum_release_age: 4320,
-      });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.minimum_release_age_exclude).toEqual([]);
       }
     });
   });

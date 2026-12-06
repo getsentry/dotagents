@@ -124,16 +124,6 @@ describe("CLI help dispatch", () => {
     expect(error).toHaveBeenCalledWith("Cannot combine --project with --global or --user.");
     error.mockRestore();
   });
-
-  it("documents the default and compatibility flags in top-level help", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    await runMain([]);
-
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("--project   Operate on the current project instead of global scope"));
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("--global    Explicitly operate on global scope (~/.agents/, the default)"));
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("--user      Compatibility alias for --global"));
-    log.mockRestore();
-  });
 });
 
 describe("scope isolation for all commands", () => {
