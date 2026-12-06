@@ -639,7 +639,7 @@ async function isDirectory(path: string): Promise<boolean> {
   try {
     return (await stat(path)).isDirectory();
   } catch (err) {
-    if (isNotFoundError(err)) {return false;}
+    if (hasErrorCode(err, "ENOENT")) {return false;}
     throw err;
   }
 }
@@ -1017,7 +1017,7 @@ async function assertInsideSourceRoot(
   try {
     rootRealPath = await resolveRealpath(root);
   } catch (err) {
-    if (isNotFoundError(err)) {
+    if (hasErrorCode(err, "ENOENT")) {
       throw new Error(`${label} source root does not exist: ${displayPath}`, { cause: err });
     }
     throw err;
@@ -1026,7 +1026,7 @@ async function assertInsideSourceRoot(
   try {
     fileRealPath = await resolveRealpath(filePath);
   } catch (err) {
-    if (isNotFoundError(err)) {
+    if (hasErrorCode(err, "ENOENT")) {
       throw new Error(`${label} source path does not exist: ${displayPath}`, { cause: err });
     }
     throw err;
@@ -1035,10 +1035,6 @@ async function assertInsideSourceRoot(
   if (isOutsideRelativePath(realRelPath)) {
     throw new Error(`${label} resolves outside source: ${displayPath}`);
   }
-}
-
-function isNotFoundError<ErrorValue>(err: ErrorValue): boolean {
-  return hasErrorCode(err, "ENOENT");
 }
 
 function relativePath(root: string, filePath: string): string {
