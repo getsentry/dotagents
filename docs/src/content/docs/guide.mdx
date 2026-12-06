@@ -152,6 +152,37 @@ OpenCode, and Pi locations. Override the dotagents root with `DOTAGENTS_HOME`.
 `--global` selects global scope explicitly. `--user` remains a compatibility
 alias.
 
+## Plugin Activation
+
+`add` and `install` write plugin output for each agent. Some clients load that
+output directly. Marketplace-based clients also need you to add the generated
+marketplace and install the plugin in the client itself.
+
+Project scope, run from the project root:
+
+| Agent | dotagents writes | Native step |
+| --- | --- | --- |
+| Claude Code | `.claude-plugin/marketplace.json` (`dotagents`) and a native manifest when needed | `claude plugin marketplace add ./ --scope project`<br />`claude plugin install <name>@dotagents --scope project` |
+| GitHub Copilot | `.github/plugin/marketplace.json` (`dotagents`) | `copilot plugin marketplace add ./`<br />`copilot plugin install <name>@dotagents` |
+| Codex | `.agents/plugins/marketplace.json` (`dotagents-local`) and a native manifest when needed | `codex plugin marketplace add ./`<br />`codex plugin add <name>@dotagents-local` |
+| Cursor | `.cursor-plugin/marketplace.json` (`dotagents`) and a native manifest when needed | No CLI command. Activate the plugin in Cursor. |
+| Grok | `.grok/plugins/<name>/` | None |
+| OpenCode | `.opencode/skills/` links and MCP entries | None |
+| Pi | `.agents/skills/` links | None |
+
+Global scope uses the same commands with a different source path and scope:
+
+- Claude Code: `claude plugin marketplace add ~/.agents --scope user`, then
+  install with `--scope user`.
+- GitHub Copilot: `copilot plugin marketplace add ~/.agents`.
+- Codex: `codex plugin marketplace add ~`.
+
+With a custom `DOTAGENTS_HOME`, use that path instead of `~/.agents` or `~`.
+Other agents get no plugin output.
+
+`doctor` checks dotagents' output. It does not check whether a client has
+registered the marketplace or installed the plugin.
+
 <a id="configuration"></a>
 
 ## Full Configuration Example

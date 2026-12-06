@@ -327,6 +327,14 @@ Generated plugin JSON is deterministic: object keys and plugin entries are sorte
 
 Global plugins install under `~/.agents/plugins/`. Claude and Cursor marketplaces are generated below `~/.agents/`. Copilot uses `~/.agents/.github/plugin/marketplace.json`. Codex uses `~/.agents/plugins/marketplace.json` with paths rooted at the user's home. Grok plugins are copied into `~/.grok/plugins/`. OpenCode skills use `~/.config/opencode/skills/`, portable plugin MCP servers use `~/.config/opencode/opencode.json`, and Pi skill projections use `~/.agents/skills/`.
 
+Plugin activation: Grok, OpenCode, and Pi load this output directly. For Claude Code, GitHub Copilot, Codex, and Cursor, dotagents only writes the marketplace. Add it and install the plugin in the client. Project scope, from the project root:
+- Claude: `claude plugin marketplace add ./ --scope project`, then `claude plugin install <name>@dotagents --scope project`
+- GitHub Copilot: `copilot plugin marketplace add ./`, then `copilot plugin install <name>@dotagents`
+- Codex: `codex plugin marketplace add ./`, then `codex plugin add <name>@dotagents-local`
+- Cursor: no CLI command; activate the plugin in Cursor.
+
+Global scope: Claude uses `claude plugin marketplace add ~/.agents --scope user` and `--scope user` on install, Copilot uses `copilot plugin marketplace add ~/.agents`, and Codex uses `codex plugin marketplace add ~`. With a custom `DOTAGENTS_HOME`, use that path instead. `doctor` checks dotagents' output, not native client state.
+
 ### Trust
 
 Optional `[trust]` section to restrict allowed skill, subagent, and plugin sources.
