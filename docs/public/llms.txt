@@ -557,7 +557,7 @@ Operates on `DOTAGENTS_HOME` when set and otherwise `~/.agents/`, regardless of 
 - Override location: `DOTAGENTS_HOME` environment variable
 - Explicit spellings: `--global`, or compatibility alias `--user`
 
-Global-scope symlinks include `~/.claude/skills/` for Claude and Cursor.
+At global scope, `~/.claude/skills/` (Claude and Cursor) stays a real directory with one link per skill in `~/.agents/skills/`, because Claude Code keeps its own folders there (claude.ai skills in `synced/`, plus `.trash/` and `.staging/`) and they must not reach other agents. An older directory link is replaced and those folders move back. `sync` moves a skill created directly in `~/.claude/skills/` into `~/.agents/skills/`, links it, and declares it; `doctor` reports missing or stale links. OpenCode reads `~/.claude/skills/` itself, so set `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` to keep claude.ai skills out of OpenCode.
 
 ### Project Scope (`--project`)
 

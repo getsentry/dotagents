@@ -163,6 +163,8 @@ Global (default) uses `DOTAGENTS_HOME` or `~/.agents/`. `--global` is the explic
 
 Project (`--project`) uses the Git repository root, or the current directory outside Git. `--project init` creates `agents.toml`; other project commands require it and never fall back to global. Never combine `--project` with `--global` or `--user`. Switching scope never copies or merges config.
 
+At global scope `~/.claude/skills/` (Claude and Cursor) is a real directory with one link per skill in `~/.agents/skills/`, so Claude Code's own folders (`synced/`, `.trash/`, `.staging/`) stay out of the shared directory. `sync` moves a skill created directly in `~/.claude/skills/` into `~/.agents/skills/` and declares it. OpenCode reads `~/.claude/skills/` itself; set `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` to keep claude.ai skills out of it.
+
 ## Lockfile (agents.lock)
 
 Generated. Do not edit.

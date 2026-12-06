@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { parse as parseTOML } from "smol-toml";
 import { isObject } from "../../utils/type-guards.js";
 import { parseArgs } from "node:util";
@@ -10,8 +11,8 @@ import { loadConfig } from "../../config/loader.js";
 import { isWildcardDep } from "../../config/schema.js";
 import { loadLockfile } from "../../lockfile/loader.js";
 import { writeLockfile } from "../../lockfile/writer.js";
-import { verifySymlinks } from "../../symlinks/manager.js";
-import { skillSymlinkTargets } from "../../targets/skill-symlinks.js";
+import { ensureSkillLinks, shareSkillDirs, verifySymlinks } from "../../symlinks/manager.js";
+import { linksSkillsIndividually, skillSymlinkTargets } from "../../targets/skill-symlinks.js";
 import { findGitDir, type ScopeRoot } from "../../scope.js";
 import { commandPrefix, type CommandContext } from "../context.js";
 import { inspectPostMergeHook, updateManagedPostMergeHook } from "../post-merge-hook.js";
@@ -317,6 +318,42 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
         });
       } else {
         checks.push({ name: "symlinks", status: "ok", message: "All symlinks intact." });
+      }
+    }
+  }
+
+  // 12. Per-skill links in ~/.claude/skills (user scope)
+  if (scope.scope === "user") {
+    const targets = skillSymlinkTargets(scope, config.agents)
+      .filter((target) => linksSkillsIndividually(scope, target));
+    for (const target of targets) {
+      const { changes, conflicts } = await ensureSkillLinks(scope.agentsDir, target, true);
+      if (changes.length > 0) {
+        checks.push({
+          name: "skill links",
+          status: "warn",
+          message: `${changes.length} change(s) needed: ${changes.join("; ")}.`,
+          fix: async () => {
+            await ensureSkillLinks(scope.agentsDir, target);
+          },
+        });
+      } else {
+        checks.push({ name: "skill links", status: "ok", message: `Skills linked into ${join(target, "skills")}.` });
+      }
+      const unshared = await shareSkillDirs(scope.agentsDir, target, true);
+      if (unshared.length > 0) {
+        checks.push({
+          name: "unshared skills",
+          status: "warn",
+          message: `${unshared.join(", ")} only in ${join(target, "skills")}. Run '${cmd} sync' to share them.`,
+        });
+      }
+      if (conflicts.length > 0) {
+        checks.push({
+          name: "skill link conflicts",
+          status: "warn",
+          message: `${conflicts.join(", ")} not linked to the shared skill of the same name. Rename or remove one.`,
+        });
       }
     }
   }

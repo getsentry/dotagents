@@ -74,7 +74,6 @@ export async function runInstall(opts: InstallOptions): Promise<InstallResult> {
     subagents: subagents.subagents,
     plugins: plugins.plugins,
   });
-  await writeSkillSymlinks(config, scope);
   const mcpWarnings = await writeMcpRuntime(config, scope);
   const hookWarnings = await writeHookRuntime(config, scope);
   const subagentWarnings = await writeSubagentRuntime(config, scope, subagents.subagents);
@@ -83,6 +82,8 @@ export async function runInstall(opts: InstallOptions): Promise<InstallResult> {
     scope,
     plugins.plugins,
   );
+  // After plugin runtime, so per-skill links include projected plugin skills.
+  await writeSkillSymlinks(config, scope);
 
   return {
     installed: skills.installed,

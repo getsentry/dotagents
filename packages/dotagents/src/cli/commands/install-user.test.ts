@@ -110,10 +110,9 @@ args = ["server.js"]
     expect(existsSync(join(scope.skillsDir, "pdf", "SKILL.md"))).toBe(true);
     expect(await readFile(join(scope.skillsDir, "pdf", "SKILL.md"), "utf-8")).toBe(SKILL_MD);
 
-    const skillsLink = join(homeDir, ".claude", "skills");
-    const skillsLinkStat = await lstat(skillsLink);
-    expect(skillsLinkStat.isSymbolicLink()).toBe(true);
-    expect(await readlink(skillsLink)).toBe(relative(join(homeDir, ".claude"), scope.skillsDir));
+    const claudeSkills = join(homeDir, ".claude", "skills");
+    expect((await lstat(claudeSkills)).isDirectory()).toBe(true);
+    expect(await readlink(join(claudeSkills, "pdf"))).toBe(relative(claudeSkills, join(scope.skillsDir, "pdf")));
 
     const copilotSkillsLink = join(copilotHome, "skills");
     expect((await lstat(copilotSkillsLink)).isSymbolicLink()).toBe(true);
@@ -153,6 +152,40 @@ source = "path:skill-source/pdf"
 
     const lockfile = await loadLockfile(scope.lockPath);
     expect(lockfile!.skills["pdf"]).toEqual({ source: "path:skill-source/pdf" });
+  });
+
+  it("shares a skill created in ~/.claude/skills on sync and unlinks it on remove", async () => {
+    tmpDir = await mkdtemp(join(tmpdir(), "dotagents-user-install-"));
+    const homeDir = join(tmpDir, "home");
+    process.env["HOME"] = homeDir;
+    process.env["DOTAGENTS_HOME"] = join(tmpDir, "agents");
+    process.env["DOTAGENTS_STATE_DIR"] = join(tmpDir, "state");
+    vi.resetModules();
+
+    const [{ runSync }, { runRemove }, { resolveScope }] = await Promise.all([
+      import("./sync.js"),
+      import("./remove.js"),
+      import("../../scope.js"),
+    ]);
+
+    const scope = resolveScope("user");
+    await mkdir(scope.skillsDir, { recursive: true });
+    await writeFile(scope.configPath, 'version = 1\nagents = ["claude"]\n');
+    const claudeSkills = join(homeDir, ".claude", "skills");
+    await mkdir(join(claudeSkills, "notes"), { recursive: true });
+    await writeFile(join(claudeSkills, "notes", "SKILL.md"), SKILL_MD);
+
+    const result = await runSync({ scope });
+
+    expect(result.adopted).toEqual(["notes"]);
+    expect(await readFile(join(scope.skillsDir, "notes", "SKILL.md"), "utf-8")).toBe(SKILL_MD);
+    expect(await readlink(join(claudeSkills, "notes"))).toBe(join("..", "..", "..", "agents", "skills", "notes"));
+    expect(await readFile(scope.configPath, "utf-8")).toContain('name = "notes"');
+
+    await runRemove({ scope, name: "notes" });
+
+    expect(existsSync(join(scope.skillsDir, "notes"))).toBe(false);
+    await expect(lstat(join(claudeSkills, "notes"))).rejects.toThrow(/ENOENT/);
   });
 
   it("links Antigravity global skills and merges its global MCP config", async () => {

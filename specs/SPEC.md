@@ -887,3 +887,9 @@ For each target in the array, dotagents creates `<target>/skills/ -> .agents/ski
 - If `<target>/skills/` exists as a real directory, contents are migrated into `.agents/skills/` and replaced with a symlink
 - If `<target>/skills/` is already a correct symlink, no action needed
 - `dotagents sync` verifies and repairs broken symlinks
+
+### Global Claude skills
+
+At global scope, `~/.claude/skills/` (Claude and Cursor) stays a real directory with one link per skill in `~/.agents/skills/`, because Claude Code keeps its own folders there (claude.ai skills in `synced/`, plus `.trash/` and `.staging/`) and they must not reach other agents. An older directory link is replaced and those folders move back. `sync` moves a skill created directly in `~/.claude/skills/` into `~/.agents/skills/`, links it, and declares it; `doctor` reports missing or stale links. OpenCode reads `~/.claude/skills/` itself, so set `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` to keep claude.ai skills out of OpenCode. Copilot and Antigravity keep the directory link.
+
+Each run of `init`, `install`, `sync`, and `remove` (and `doctor --fix`) makes `~/.claude/skills/` a real directory, moves `synced/`, `.trash/`, and `.staging/` back from `~/.agents/skills/` when missing there, links every other non-hidden entry of `~/.agents/skills/` (including projected plugin skills), and removes links into `~/.agents/skills/` whose target is gone. A name already used by a real directory or another link is left alone with a warning. Moves use `rename`; across filesystems dotagents stops with an error instead of copying.

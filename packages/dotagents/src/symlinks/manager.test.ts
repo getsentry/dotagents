@@ -13,8 +13,13 @@ import {
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { ensureSkillsSymlink, verifySymlinks } from "./manager.js";
+import { ensureSkillLinks, ensureSkillsSymlink, verifySymlinks } from "./manager.js";
 import { exec } from "@sentry/dotagents-lib";
+
+async function mkSkill(path: string): Promise<void> {
+  await mkdir(path, { recursive: true });
+  await writeFile(join(path, "SKILL.md"), "skill");
+}
 
 describe("symlinks", () => {
   let dir: string;
@@ -244,6 +249,64 @@ describe("symlinks", () => {
       const issues = await verifySymlinks(agentsDir, [targetDir]);
       expect(issues).toHaveLength(1);
       expect(issues[0]?.issue).toContain("not a symlink");
+    });
+  });
+  describe("ensureSkillLinks", () => {
+    it("replaces a directory link and moves Claude Code's folders back", async () => {
+      const shared = join(agentsDir, "skills");
+      const claudeDir = join(dir, ".claude");
+      await mkSkill(join(shared, "pdf"));
+      await mkSkill(join(shared, "synced", "acct", "doc"));
+      await mkdir(join(shared, ".trash", "x"), { recursive: true });
+      await mkdir(join(shared, ".staging", "y"), { recursive: true });
+      await mkdir(claudeDir);
+      await symlink("../.agents/skills", join(claudeDir, "skills"));
+
+      const result = await ensureSkillLinks(agentsDir, claudeDir);
+
+      const skills = join(claudeDir, "skills");
+      expect((await lstat(skills)).isDirectory()).toBe(true);
+      expect(await readlink(join(skills, "pdf"))).toBe("../../.agents/skills/pdf");
+      expect(existsSync(join(skills, "synced", "acct", "doc", "SKILL.md"))).toBe(true);
+      expect(existsSync(join(skills, ".trash", "x"))).toBe(true);
+      expect(existsSync(join(skills, ".staging", "y"))).toBe(true);
+      expect((await readdir(shared)).toSorted()).toEqual(["pdf"]);
+      expect(result.conflicts).toEqual([]);
+
+      expect(await ensureSkillLinks(agentsDir, claudeDir)).toEqual({ changes: [], conflicts: [] });
+    });
+
+    it("finishes an interrupted migration", async () => {
+      const shared = join(agentsDir, "skills");
+      const skills = join(dir, ".claude", "skills");
+      await mkSkill(join(shared, "pdf"));
+      await mkdir(join(shared, ".trash", "x"), { recursive: true });
+      await mkdir(join(skills, "synced"), { recursive: true });
+
+      await ensureSkillLinks(agentsDir, join(dir, ".claude"));
+
+      expect(existsSync(join(skills, ".trash", "x"))).toBe(true);
+      expect(existsSync(join(shared, ".trash"))).toBe(false);
+      expect(existsSync(join(skills, "pdf", "SKILL.md"))).toBe(true);
+    });
+
+    it("leaves names that are taken and the user's own entries alone", async () => {
+      const shared = join(agentsDir, "skills");
+      const skills = join(dir, ".claude", "skills");
+      await mkSkill(join(shared, "pdf"));
+      await mkSkill(join(skills, "pdf"));
+      await mkSkill(join(skills, "mine"));
+      await mkSkill(join(dir, "elsewhere"));
+      await symlink("../../elsewhere", join(skills, "linked"));
+      await symlink("../../missing", join(skills, "broken"));
+      await symlink("../../.agents/skills/gone", join(skills, "gone"));
+
+      const result = await ensureSkillLinks(agentsDir, join(dir, ".claude"));
+
+      expect(result.conflicts).toEqual([join(skills, "pdf")]);
+      expect(result.changes).toEqual([`remove stale link ${join(skills, "gone")}`]);
+      expect((await lstat(join(skills, "pdf"))).isDirectory()).toBe(true);
+      expect((await readdir(skills)).toSorted()).toEqual(["broken", "linked", "mine", "pdf"]);
     });
   });
 });

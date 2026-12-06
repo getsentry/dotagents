@@ -36,6 +36,7 @@ import {
 } from "../../plugins/store.js";
 import { projectedPiSkillNames, reconcilePluginOutputs } from "../../plugins/runtime/writer.js";
 import { pluginRuntimeLayout } from "../../plugins/runtime/layout.js";
+import { writeSkillSymlinks } from "./install/agent-runtime.js";
 
 export class RemoveError extends Error {
   constructor(message: string) {
@@ -97,6 +98,7 @@ export async function runRemove(opts: RemoveOptions): Promise<void> {
       await writeLockfile(lockPath, lockfile);
     }
     await updateProjectGitignore(scope);
+    await unlinkRemovedSkills(scope);
     return;
   }
 
@@ -206,6 +208,7 @@ export async function runRemoveSource(opts: RemoveSourceOptions): Promise<string
   }
 
   await updateProjectGitignore(scope);
+  await unlinkRemovedSkills(scope);
 
   return skillNames;
 }
@@ -295,6 +298,13 @@ async function removePluginArtifacts(
   }
 
   await updateProjectGitignore(scope);
+  await unlinkRemovedSkills(scope);
+}
+
+/** At user scope ~/.claude/skills links each skill, so drop links to removed ones. */
+async function unlinkRemovedSkills(scope: ScopeRoot): Promise<void> {
+  if (scope.scope !== "user") {return;}
+  await writeSkillSymlinks(await loadConfig(scope.configPath), scope);
 }
 
 async function updateProjectGitignore(scope: ScopeRoot): Promise<void> {

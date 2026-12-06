@@ -1,7 +1,8 @@
 import type { AgentsConfig } from "../../../config/schema.js";
 import type { ScopeRoot } from "../../../scope.js";
-import { ensureSkillsSymlink } from "../../../symlinks/manager.js";
-import { skillSymlinkTargets } from "../../../targets/skill-symlinks.js";
+import chalk from "chalk";
+import { ensureSkillLinks, ensureSkillsSymlink } from "../../../symlinks/manager.js";
+import { linksSkillsIndividually, skillSymlinkTargets } from "../../../targets/skill-symlinks.js";
 import { projectMcpResolver, reconcileMcpConfigs, toMcpDeclarations } from "../../../targets/mcp-writer.js";
 import { projectHookResolver, reconcileHookConfigs, toHookDeclarations } from "../../../targets/hook-writer.js";
 import { userMcpResolver } from "../../../targets/paths.js";
@@ -26,8 +27,24 @@ export async function writeSkillSymlinks(
     config.symlinks?.targets,
   );
   for (const target of targets) {
+    if (linksSkillsIndividually(scope, target)) {
+      await writeSkillLinks(scope.agentsDir, target);
+      continue;
+    }
     await ensureSkillsSymlink(scope.agentsDir, target);
   }
+}
+
+/** Links each shared skill into <target>/skills and warns about names already taken there. */
+export async function writeSkillLinks(agentsDir: string, target: string): Promise<void> {
+  const { conflicts } = await ensureSkillLinks(agentsDir, target);
+  for (const path of conflicts) {
+    console.log(chalk.yellow(`  warn: ${skillLinkConflict(path)}`));
+  }
+}
+
+export function skillLinkConflict(path: string): string {
+  return `${path} is not a link to the shared skill of that name; left alone.`;
 }
 
 /** Writes MCP runtime config for configured agents. */
