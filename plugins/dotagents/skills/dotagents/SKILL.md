@@ -21,8 +21,7 @@ Read the relevant reference when the task requires deeper detail:
 | Document | Read When |
 |----------|-----------|
 | [references/cli-reference.md](references/cli-reference.md) | Full command options, flags, examples |
-| [references/configuration.md](references/configuration.md) | Editing agents.toml, source formats, trust, MCP, hooks, wildcards, scopes |
-| [references/config-schema.md](references/config-schema.md) | Exact field names, types, and defaults |
+| [references/configuration.md](references/configuration.md) | Editing agents.toml: fields, sources, trust, MCP, hooks, plugins, scopes |
 
 ## Quick Start
 
