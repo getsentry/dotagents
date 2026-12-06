@@ -582,7 +582,7 @@ async function writeReconciledDocument(
   try {
     raw = await readFile(filePath, "utf-8");
   } catch (err) {
-    if (!isNotFoundError(err)) {throw err;}
+    if (!hasErrorCode(err, "ENOENT")) {throw err;}
     await writeDocument(filePath, spec, doc, mode);
     return;
   }
@@ -618,7 +618,7 @@ async function writeManagedReconciledDocument(
   try {
     raw = await readFile(filePath, "utf-8");
   } catch (err) {
-    if (!isNotFoundError(err)) {throw err;}
+    if (!hasErrorCode(err, "ENOENT")) {throw err;}
     await writeDocument(filePath, spec, next, mode);
     return;
   }
@@ -668,7 +668,7 @@ async function writeManagedMcpState(statePath: string, servers: string[]): Promi
   try {
     if (await readFile(statePath, "utf-8") === content) {return false;}
   } catch (err) {
-    if (!isNotFoundError(err)) {throw err;}
+    if (!hasErrorCode(err, "ENOENT")) {throw err;}
   }
   await mkdir(dirname(statePath), { recursive: true });
   await writeFile(statePath, content, "utf-8");
@@ -690,7 +690,7 @@ async function writeFileIfChanged(
   try {
     if ((await readFile(filePath, "utf-8")) === content) {return;}
   } catch (err) {
-    if (!isNotFoundError(err)) {throw err;}
+    if (!hasErrorCode(err, "ENOENT")) {throw err;}
   }
 
   try {
@@ -705,7 +705,7 @@ async function writeFileIfChanged(
     try {
       await chmod(filePath, mode);
     } catch (chmodError) {
-      if (!isNotFoundError(chmodError)) {throw chmodError;}
+      if (!hasErrorCode(chmodError, "ENOENT")) {throw chmodError;}
     }
     await writeFile(filePath, content, { encoding: "utf-8", mode });
   }
@@ -721,7 +721,7 @@ async function desiredModeIssue(
   try {
     fileStat = await lstat(filePath);
   } catch (err) {
-    if (!isNotFoundError(err)) {throw err;}
+    if (!hasErrorCode(err, "ENOENT")) {throw err;}
     return {
       issue: { agent, issue: `MCP config missing: ${filePath}` },
       missing: true,
@@ -756,7 +756,7 @@ async function repairModeBeforeRead(
   try {
     await chmod(filePath, expectedMode);
   } catch (err) {
-    if (!isNotFoundError(err)) {throw err;}
+    if (!hasErrorCode(err, "ENOENT")) {throw err;}
   }
 }
 
@@ -771,11 +771,7 @@ async function enforceMode(
   try {
     await chmod(filePath, expectedMode);
   } catch (err) {
-    if (!isNotFoundError(err)) {throw err;}
+    if (!hasErrorCode(err, "ENOENT")) {throw err;}
     await writeDocument(filePath, spec, document, expectedMode);
   }
-}
-
-function isNotFoundError<ErrorValue>(err: ErrorValue): boolean {
-  return hasErrorCode(err, "ENOENT");
 }

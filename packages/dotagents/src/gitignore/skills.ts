@@ -2,6 +2,7 @@ import { lstat, readlink } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { isWildcardDep, type AgentsConfig } from "../config/schema.js";
 import { isInPlaceSkill } from "../utils/fs.js";
+import { hasErrorCode } from "../utils/type-guards.js";
 
 /** Returns skill names declared as user-authored in-place `.agents/skills/` content. */
 function declaredInPlaceSkillNames(config: AgentsConfig): Set<string> {
@@ -41,7 +42,7 @@ async function hasUnmanagedExistingSkill(
     const target = await readlink(skillPath);
     return !isInside(resolve(skillsDir, target), pluginsDir);
   } catch (err) {
-    if (isNotFoundError(err)) {return false;}
+    if (hasErrorCode(err, "ENOENT")) {return false;}
     throw err;
   }
 }
@@ -49,8 +50,4 @@ async function hasUnmanagedExistingSkill(
 function isInside(path: string, root: string): boolean {
   const relPath = relative(resolve(root), resolve(path));
   return relPath === "" || (!relPath.startsWith("..") && !isAbsolute(relPath));
-}
-
-function isNotFoundError<ErrorValue>(err: ErrorValue): boolean {
-  return err instanceof Error && "code" in err && err.code === "ENOENT";
 }

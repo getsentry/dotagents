@@ -204,7 +204,7 @@ export async function isManagedPluginInstall(pluginDir: string): Promise<boolean
     const markerStat = await lstat(markerPath);
     return markerStat.isFile() && await readFile(markerPath, "utf-8") === "managedBy=dotagents\n";
   } catch (err) {
-    if (isNotFoundError(err) || isNotDirectoryError(err)) {return false;}
+    if (hasErrorCode(err, "ENOENT") || hasErrorCode(err, "ENOTDIR")) {return false;}
     throw err;
   }
 }
@@ -354,7 +354,7 @@ async function readNativeFallbackSources(
   try {
     content = await readFile(join(pluginDir, DOTAGENTS_NATIVE_FALLBACKS_MARKER), "utf-8");
   } catch (err) {
-    if (isNotFoundError(err)) {return null;}
+    if (hasErrorCode(err, "ENOENT")) {return null;}
     throw err;
   }
 
@@ -398,7 +398,7 @@ async function readNativeSourceMarker(pluginDir: string): Promise<NativePluginSo
     const value = (await readFile(join(pluginDir, DOTAGENTS_NATIVE_SOURCE_MARKER), "utf-8")).trim();
     return value === "claude" || value === "cursor" || value === "codex" ? value : undefined;
   } catch (err) {
-    if (isNotFoundError(err)) {return undefined;}
+    if (hasErrorCode(err, "ENOENT")) {return undefined;}
     throw err;
   }
 }
@@ -617,10 +617,6 @@ function metadataDiffers(portable: PluginManifest, native: PluginManifest): bool
   return keys.some((key) => !isDeepStrictEqual(portable[key], native[key]));
 }
 
-function isNotFoundError<ErrorValue>(err: ErrorValue): boolean {
-  return hasErrorCode(err, "ENOENT");
-}
-
 function managedPluginPath(pluginsDir: string, name: string): string | null {
   const rootPath = resolve(pluginsDir);
   const pluginPath = resolve(rootPath, name);
@@ -632,8 +628,4 @@ function managedPluginPath(pluginsDir: string, name: string): string | null {
 
 function isOutsideRelativePath(path: string): boolean {
   return path === ".." || path.startsWith(`..${sep}`) || isAbsolute(path);
-}
-
-function isNotDirectoryError<ErrorValue>(err: ErrorValue): boolean {
-  return hasErrorCode(err, "ENOTDIR");
 }

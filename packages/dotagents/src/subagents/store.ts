@@ -568,7 +568,7 @@ async function readManagedInstalledSubagentFile(filePath: string): Promise<strin
     }
     return existing;
   } catch (err) {
-    if (!isNotFoundError(err)) {throw err;}
+    if (!hasErrorCode(err, "ENOENT")) {throw err;}
     return undefined;
   }
 }
@@ -633,10 +633,6 @@ function readNativeOverlays(meta: SerializedObject): NativeSubagentContent {
     }
   }
   return native;
-}
-
-function isNotFoundError<ErrorValue>(err: ErrorValue): boolean {
-  return hasErrorCode(err, "ENOENT");
 }
 
 function isNativeSubagentTarget(target: string): target is NativeSubagentTarget {
