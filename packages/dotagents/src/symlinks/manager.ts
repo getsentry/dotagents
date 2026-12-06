@@ -153,20 +153,24 @@ export async function ensureSkillLinks(
     await mkdir(skillsDir);
   }
 
-  // Runs every time, so an interrupted migration heals on the next run.
-  for (const name of CLAUDE_OWNED) {
-    const from = join(skillsSource, name);
-    const to = join(skillsDir, name);
-    if (!await lstatOrUndefined(from) || await lstatOrUndefined(to)) {continue;}
-    changes.push(`move ${from} to ${to}`);
-    if (!dryRun) {await moveDir(from, to);}
+  // Stale links go first so a broken link never blocks the skill of its name.
+  const removed = new Set<string>();
+  for (const name of await readdir(skillsDir)) {
+    const link = join(skillsDir, name);
+    if (!(await lstat(link)).isSymbolicLink()) {continue;}
+    const target = resolve(paths.link, await readlink(link));
+    if (!isStrictDescendant(target, paths.source) && !isStrictDescendant(target, skillsSource)) {continue;}
+    if (await lstatOrUndefined(target)) {continue;}
+    changes.push(`remove stale link ${link}`);
+    removed.add(link);
+    if (!dryRun) {await unlink(link);}
   }
 
   for (const name of await readdirOrEmpty(skillsSource)) {
     if (name.startsWith(".") || name === "synced") {continue;}
     const link = join(skillsDir, name);
     const target = join(paths.source, name);
-    if (!await lstatOrUndefined(link)) {
+    if (removed.has(link) || !await lstatOrUndefined(link)) {
       changes.push(`link ${link}`);
       if (!dryRun) {await symlink(relative(paths.link, target), link);}
       continue;
@@ -176,14 +180,14 @@ export async function ensureSkillLinks(
     }
   }
 
-  for (const name of await readdir(skillsDir)) {
-    const link = join(skillsDir, name);
-    if (!(await lstat(link)).isSymbolicLink()) {continue;}
-    const target = resolve(paths.link, await readlink(link));
-    if (!isStrictDescendant(target, paths.source) && !isStrictDescendant(target, skillsSource)) {continue;}
-    if (await lstatOrUndefined(target)) {continue;}
-    changes.push(`remove stale link ${link}`);
-    if (!dryRun) {await unlink(link);}
+  // Last, so a failed move still leaves every skill linked. Runs every time,
+  // so an interrupted migration heals on the next run.
+  for (const name of CLAUDE_OWNED) {
+    const from = join(skillsSource, name);
+    const to = join(skillsDir, name);
+    if (!await lstatOrUndefined(from) || await lstatOrUndefined(to)) {continue;}
+    changes.push(`move ${from} to ${to}`);
+    if (!dryRun) {await moveDir(from, to);}
   }
 
   return { changes, conflicts };

@@ -308,5 +308,17 @@ describe("symlinks", () => {
       expect((await lstat(join(skills, "pdf"))).isDirectory()).toBe(true);
       expect((await readdir(skills)).toSorted()).toEqual(["broken", "linked", "mine", "pdf"]);
     });
+
+    it("relinks a skill whose name holds a broken shared link", async () => {
+      const skills = join(dir, ".claude", "skills");
+      await mkSkill(join(agentsDir, "skills", "pdf"));
+      await mkdir(skills, { recursive: true });
+      await symlink("../../.agents/skills/renamed", join(skills, "pdf"));
+
+      const result = await ensureSkillLinks(agentsDir, join(dir, ".claude"));
+
+      expect(result.conflicts).toEqual([]);
+      expect(existsSync(join(skills, "pdf", "SKILL.md"))).toBe(true);
+    });
   });
 });
