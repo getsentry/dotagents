@@ -539,6 +539,8 @@ async function readExisting(
   spec: McpConfigSpec,
 ): Promise<SerializedObject> {
   const raw = await readFile(filePath, "utf-8");
+  // Some clients create their config as an empty file on first run.
+  if (raw.trim() === "") {return {};}
   const jsoncErrors: JsoncParseError[] = [];
   const parsed = spec.format === "toml"
     ? parseTOML(raw)
