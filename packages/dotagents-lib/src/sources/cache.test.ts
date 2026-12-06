@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { ensureCached, validateCacheKey, CacheError } from "./cache.js";
+import { ensureCached, sanitizeCacheKey, validateCacheKey, CacheError } from "./cache.js";
 import { exec } from "../utils/exec.js";
 
 async function configureTestGitRepo(repoDir: string): Promise<void> {
@@ -34,6 +34,17 @@ describe("validateCacheKey", () => {
     "git.corp.example.com/team/skills",
     "wellknown/cli.sentry.dev/path",
   ])("accepts %s", (key) => {
+    expect(() => validateCacheKey(key)).not.toThrow();
+  });
+});
+
+describe("sanitizeCacheKey", () => {
+  it.each([
+    ["file:///home/me/repo", "home/me/repo"],
+    ["file:///C:/Users/me/repo", "C/Users/me/repo"],
+    ["C:\\Users\\me\\repo.git", "C/Users/me/repo"],
+  ])("turns %s into a valid key", (url, key) => {
+    expect(sanitizeCacheKey(url)).toBe(key);
     expect(() => validateCacheKey(key)).not.toThrow();
   });
 });
