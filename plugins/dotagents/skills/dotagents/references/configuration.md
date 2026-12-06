@@ -200,4 +200,4 @@ Git sources are shallow clones, fetched on every install. Well-known sources ref
 
 - Skills not installing: check syntax with `--project list`, clone the source by hand, check `[trust]`, run `--project doctor`
 - Broken symlinks: `--project sync`
-- Gitignore, legacy fields, or managed hooks: `--project doctor --fix`
+- Gitignore or managed hooks: `--project doctor --fix`

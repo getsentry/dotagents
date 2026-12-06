@@ -173,7 +173,7 @@ npx @sentry/dotagents doctor --fix
 |------|-------------|
 | `--fix` | Auto-fix issues where possible |
 
-**Checks:** applicable gitignore setup, legacy config fields, installed skills/plugins, symlinks, `.agents/.gitignore`, and legacy managed project hooks. Use the same scope on `sync` to repair generated runtime configs. Run `npx @sentry/dotagents --project doctor --fix` to migrate a legacy project hook.
+**Checks:** applicable gitignore setup, installed skills/plugins, symlinks, `.agents/.gitignore`, and legacy managed project hooks. Use the same scope on `sync` to repair generated runtime configs. Run `npx @sentry/dotagents --project doctor --fix` to migrate a legacy project hook.
 
 Useful when migrating to a new version of dotagents.
 

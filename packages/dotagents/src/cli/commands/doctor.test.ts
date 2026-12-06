@@ -36,41 +36,6 @@ describe("runDoctor", () => {
     expect(result.checks.every((c) => c.status === "ok")).toBe(true);
   });
 
-  it("detects legacy pin field in agents.toml", async () => {
-    await writeFile(join(projectRoot, "agents.toml"), "version = 1\npin = true\n");
-    await writeFile(join(projectRoot, ".gitignore"), "agents.lock\n.agents/.gitignore\n");
-    await writeFile(join(projectRoot, ".agents", ".gitignore"), "# managed\n");
-
-    const result = await runDoctor({ scope: resolveScope("project", projectRoot) });
-    const check = result.checks.find((c) => c.name === "legacy pin field");
-    expect(check?.status).toBe("warn");
-  });
-
-  it("detects legacy gitignore field in agents.toml", async () => {
-    await writeFile(join(projectRoot, "agents.toml"), "version = 1\ngitignore = true\n");
-    await writeFile(join(projectRoot, ".gitignore"), "agents.lock\n.agents/.gitignore\n");
-    await writeFile(join(projectRoot, ".agents", ".gitignore"), "# managed\n");
-
-    const result = await runDoctor({ scope: resolveScope("project", projectRoot) });
-    const check = result.checks.find((c) => c.name === "legacy gitignore field");
-    expect(check?.status).toBe("warn");
-  });
-
-  it("detects legacy commit/integrity in agents.lock", async () => {
-    await writeFile(join(projectRoot, "agents.toml"), "version = 1\n");
-    // Write a lockfile with legacy fields (raw TOML, not via writeLockfile which drops them)
-    await writeFile(
-      join(projectRoot, "agents.lock"),
-      `version = 1\n\n[skills.pdf]\nsource = "org/repo"\nresolved_url = "https://github.com/org/repo.git"\nresolved_path = "pdf"\ncommit = "abc123"\nintegrity = "sha256-xxx"\nscore = inf\nchecked = 2026-01-01T00:00:00Z\n`,
-    );
-    await writeFile(join(projectRoot, ".gitignore"), "agents.lock\n.agents/.gitignore\n");
-    await writeFile(join(projectRoot, ".agents", ".gitignore"), "# managed\n");
-
-    const result = await runDoctor({ scope: resolveScope("project", projectRoot) });
-    const check = result.checks.find((c) => c.name === "legacy lockfile fields");
-    expect(check?.status).toBe("warn");
-  });
-
   it("detects missing root .gitignore entries", async () => {
     await writeFile(join(projectRoot, "agents.toml"), "version = 1\n");
     await writeFile(join(projectRoot, ".agents", ".gitignore"), "# managed\n");
@@ -364,47 +329,6 @@ source = "getsentry/plugins"
       const gitignore = await readFile(join(projectRoot, ".gitignore"), "utf-8");
       expect(gitignore).toContain("agents.lock");
       expect(gitignore).toContain(".agents/.gitignore");
-    });
-
-    it("fixes legacy pin field without removing unrelated lines", async () => {
-      await writeFile(join(projectRoot, "agents.toml"), "version = 1\npin = true\n# pinning notes\n");
-      await writeFile(join(projectRoot, ".gitignore"), "agents.lock\n.agents/.gitignore\n");
-      await writeFile(join(projectRoot, ".agents", ".gitignore"), "# managed\n");
-
-      await runDoctor({ scope: resolveScope("project", projectRoot), fix: true });
-
-      const content = await readFile(join(projectRoot, "agents.toml"), "utf-8");
-      expect(content).not.toMatch(/^\s*pin\s*=/m);
-      expect(content).toContain("# pinning notes");
-    });
-
-    it("fixes legacy gitignore field", async () => {
-      await writeFile(join(projectRoot, "agents.toml"), "version = 1\ngitignore = true\n");
-      await writeFile(join(projectRoot, ".gitignore"), "agents.lock\n.agents/.gitignore\n");
-      await writeFile(join(projectRoot, ".agents", ".gitignore"), "# managed\n");
-
-      await runDoctor({ scope: resolveScope("project", projectRoot), fix: true });
-
-      const content = await readFile(join(projectRoot, "agents.toml"), "utf-8");
-      expect(content).not.toContain("gitignore");
-    });
-
-    it("fixes legacy lockfile fields", async () => {
-      await writeFile(join(projectRoot, "agents.toml"), "version = 1\n");
-      await writeFile(
-        join(projectRoot, "agents.lock"),
-        `version = 1\n\n[skills.pdf]\nsource = "org/repo"\nresolved_url = "https://github.com/org/repo.git"\nresolved_path = "pdf"\ncommit = "abc123"\nintegrity = "sha256-xxx"\n`,
-      );
-      await writeFile(join(projectRoot, ".gitignore"), "agents.lock\n.agents/.gitignore\n");
-      await writeFile(join(projectRoot, ".agents", ".gitignore"), "# managed\n");
-
-      await runDoctor({ scope: resolveScope("project", projectRoot), fix: true });
-
-      const lockContent = await readFile(join(projectRoot, "agents.lock"), "utf-8");
-      expect(lockContent).not.toContain("commit");
-      expect(lockContent).not.toContain("integrity");
-      // Should still have the valid fields
-      expect(lockContent).toContain("org/repo");
     });
 
     it("creates missing .agents/.gitignore", async () => {

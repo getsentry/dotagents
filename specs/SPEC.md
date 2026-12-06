@@ -726,21 +726,19 @@ dotagents doctor [--fix]
 
 **Checks:**
 1. `agents.toml` exists
-2. No legacy fields (`pin`, `gitignore`) in `agents.toml`
-3. No legacy fields (`commit`, `integrity`) in `agents.lock`
-4. In project scope, the root `.gitignore` has required entries (`agents.lock`, `.agents/.gitignore`)
-5. In project scope, generated files are not tracked by Git
-6. In project scope, the managed post-merge hook does not contain legacy bare install commands
-7. In project scope, `.agents/.gitignore` exists
-8. The selected scope's managed skills directory exists
-9. All declared skills are installed
-10. All declared plugins are installed
-11. Hybrid plugin compatibility diagnostics are reported
-12. Generated plugin runtime artifacts are intact
-13. In project scope, symlinks are intact
+2. In project scope, the root `.gitignore` has required entries (`agents.lock`, `.agents/.gitignore`)
+3. In project scope, generated files are not tracked by Git
+4. In project scope, the managed post-merge hook does not contain legacy bare install commands
+5. In project scope, `.agents/.gitignore` exists
+6. The selected scope's managed skills directory exists
+7. All declared skills are installed
+8. All declared plugins are installed
+9. Hybrid plugin compatibility diagnostics are reported
+10. Generated plugin runtime artifacts are intact
+11. In project scope, symlinks are intact
 
 **Flags:**
-- `--fix`: Auto-fix issues where possible (add gitignore entries, remove legacy fields, create missing `.agents/.gitignore`, and repair legacy managed project hooks)
+- `--fix`: Auto-fix issues where possible (add gitignore entries, create missing `.agents/.gitignore`, and repair legacy managed project hooks)
 
 ### `dotagents list`
 
