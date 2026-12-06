@@ -422,6 +422,7 @@ export default async function remove(args: string[], context: CommandContext): P
             delete lockfile.skills[arg];
             await writeLockfile(scope.lockPath, lockfile);
           }
+          await unlinkRemovedSkills(scope);
 
           console.log(chalk.green(`Added "${arg}" to exclude list and removed skill.`));
         }
