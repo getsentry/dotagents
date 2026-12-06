@@ -82,7 +82,6 @@ export function findGitDir(dir: string): string | undefined {
   let current = resolve(dir);
   const root = dirname(current) === current ? current : undefined;
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
   while (true) {
     const gitPath = join(current, ".git");
     if (existsSync(gitPath)) {

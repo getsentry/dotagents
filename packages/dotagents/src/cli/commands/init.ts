@@ -173,7 +173,6 @@ async function runInteractiveInit(
 ): Promise<void> {
   function cancelled(): never {
     clack.outro("Setup cancelled.");
-    // eslint-disable-next-line no-restricted-syntax
     throw new CancelledError();
   }
 
