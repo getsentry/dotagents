@@ -38,6 +38,15 @@ export function skillSymlinkTargets(
   return targets;
 }
 
+/**
+ * Claude Code keeps its own folders in ~/.claude/skills (claude.ai skills in
+ * synced/), so at user scope that target gets one link per skill instead of a
+ * directory link. Cursor reads the same directory.
+ */
+export function linksSkillsIndividually(scope: ScopeRoot, target: string): boolean {
+  return scope.scope === "user" && !!getAgent("claude")?.userSkillsParentDirs?.includes(target);
+}
+
 function pathsReferToSameEntry(left: string, right: string): boolean {
   if (resolve(left) === resolve(right)) {return true;}
   try {

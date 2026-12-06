@@ -42,6 +42,8 @@ Run `install` again whenever you want to refresh global managed state:
 npx @sentry/dotagents install
 ```
 
+At global scope, `~/.claude/skills/` (Claude and Cursor) stays a real directory with one link per skill in `~/.agents/skills/`, because Claude Code keeps its own folders there (claude.ai skills in `synced/`, plus `.trash/` and `.staging/`) and they must not reach other agents. An older directory link is replaced and those folders move back. `sync` moves a skill created directly in `~/.claude/skills/` into `~/.agents/skills/`, links it, and declares it; `doctor` reports missing or stale links. OpenCode reads `~/.claude/skills/` itself, so set `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` to keep claude.ai skills out of OpenCode.
+
 ## Repository-Local Workflow
 
 Use `--project` for repository-local state. Inside Git, dotagents uses the repository root; outside Git, `--project init` uses the current directory.
