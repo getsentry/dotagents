@@ -187,6 +187,8 @@ Local marketplace entries may use `"."` or `"./"` for the source root. An entry 
 
 Global plugins install canonical bundles under `~/.agents/plugins/`. Claude and Cursor marketplaces are generated under `~/.agents/`. Copilot uses `~/.agents/.github/plugin/marketplace.json`, and Codex uses `~/.agents/plugins/marketplace.json`. Grok plugins are copied into `~/.grok/plugins/`. OpenCode skills are linked into `~/.config/opencode/skills/`, and portable MCP servers are merged into `~/.config/opencode/opencode.json`. Pi skills are linked into `~/.agents/skills/`. `--user` remains a compatibility alias for `--global`.
 
+Claude Code, GitHub Copilot, Codex, and Cursor need one more step: add the generated marketplace and install the plugin in the client (for example `claude plugin marketplace add ./ --scope project`, then `claude plugin install <name>@dotagents --scope project`). Codex's marketplace is named `dotagents-local`. Grok, OpenCode, and Pi need nothing more. `doctor` does not check native client state. See [Plugin activation](https://dotagents.sentry.dev/guide/#plugin-activation).
+
 Pi plugin targets are global skill projections rather than isolated plugin installs: a Pi-targeted plugin skill is added to `.agents/skills/` and is therefore visible to other clients that consume that shared directory.
 
 [Pi](https://pi.dev) reads `.agents/skills/` natively. Normal skills need no Pi-specific configuration; plugin bundles can target `pi` when their `skills/` components should be exposed there.
