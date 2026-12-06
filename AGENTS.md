@@ -23,7 +23,6 @@ packages/
 │       ├── cli/              # CLI entry point + commands (init, install, add, remove, sync, list, mcp, doctor, trust)
 │       ├── targets/          # Target agent definitions plus MCP/hook config writers
 │       ├── subagents/        # Subagent identity, store, and runtime writer
-│       ├── agents/           # Compatibility re-export barrel for older internal imports
 │       ├── plugins/          # Plugin install, provenance markers, target selection, runtime writers
 │       ├── config/           # agents.toml schema, loader, writer
 │       ├── lockfile/         # agents.lock schema, loader, writer
