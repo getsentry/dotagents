@@ -39,6 +39,7 @@ describe("checkForUpdate", () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     await rm(cacheDir, { recursive: true });
   });
 
@@ -101,5 +102,17 @@ describe("checkForUpdate", () => {
     const result = await checkForUpdate("0.7.0", { cacheDir });
     expect(result).toContain("0.9.0");
     expect(fetch).toHaveBeenCalled();
+  });
+
+  it("skips the registry and cache when DOTAGENTS_NO_UPDATE_CHECK=1", async () => {
+    vi.stubEnv("DOTAGENTS_NO_UPDATE_CHECK", "1");
+    await writeFile(
+      join(cacheDir, "update-check.json"),
+      JSON.stringify({ lastCheck: Date.now(), latestVersion: "0.9.0" }),
+    );
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ version: "0.8.0" })));
+    const result = await checkForUpdate("0.7.0", { cacheDir });
+    expect(result).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
