@@ -77,6 +77,23 @@ describe("plugin resolver library contract", () => {
     });
   });
 
+  it("resolves a Cursor manifest with inline mcpServers", async () => {
+    const pluginDir = join(root, "source");
+    await mkdir(join(pluginDir, ".cursor-plugin"), { recursive: true });
+    const mcpServers = { shadcn: { command: "npx", args: ["shadcn@latest", "mcp"] } };
+    await writeFile(join(pluginDir, ".cursor-plugin", "plugin.json"), JSON.stringify({ name: "shadcn", mcpServers }));
+
+    const resolved = await resolvePlugin(
+      { name: "shadcn", source: "path:source", path: "." },
+      { stateDir: join(root, "state"), projectRoot: root },
+    );
+    expect(resolved.plugin).toMatchObject({
+      name: "shadcn",
+      manifest: { name: "shadcn", mcpServers },
+      nativeSource: "cursor",
+    });
+  });
+
   it("filters requested names without returning unrelated plugins", async () => {
     for (const name of ["alpha", "beta"]) {
       const pluginDir = join(root, "plugins", name);

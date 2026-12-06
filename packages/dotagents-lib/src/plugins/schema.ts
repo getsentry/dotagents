@@ -68,6 +68,9 @@ const pluginPathOrPathsSchema = z.union([
   z.array(pluginPathSchema),
 ]);
 
+// Claude and Cursor also accept inline server objects; those stay native-only.
+const pluginMcpServersEntrySchema = z.union([pluginPathSchema, z.record(z.string(), z.unknown())]);
+
 export const pluginManifestSchema = z.object({
   name: z.string().optional(),
   version: z.string().optional(),
@@ -83,7 +86,7 @@ export const pluginManifestSchema = z.object({
   commands: pluginPathOrPathsSchema.optional(),
   rules: pluginPathOrPathsSchema.optional(),
   hooks: pluginPathSchema.optional(),
-  mcpServers: pluginPathSchema.optional(),
+  mcpServers: z.union([pluginMcpServersEntrySchema, z.array(pluginMcpServersEntrySchema)]).optional(),
   lspServers: pluginPathSchema.optional(),
   apps: pluginPathSchema.optional(),
   monitors: pluginPathSchema.optional(),
