@@ -13,7 +13,6 @@
     "build": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "node --import tsx ../../node_modules/oxlint/bin/oxlint src --deny-warnings",
     "typecheck": "tsc -b --emitDeclarationOnly"
   },
   "files": [
