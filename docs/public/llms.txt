@@ -2,7 +2,7 @@
 
 > Shared tooling for coding agents
 
-dotagents manages agent skills, MCP servers, hooks, subagents, and plugins declared in `agents.toml`, and handles symlinks and config generation so tools like Claude Code, Cursor, Codex, GitHub Copilot CLI, Grok, VS Code, OpenCode, Pi, and Google Antigravity are configured from a single source of truth.
+dotagents manages agent skills, MCP servers, hooks, subagents, and plugins declared in `agents.toml`, and handles symlinks and config generation so tools like Claude Code, Cursor, Codex, GitHub Copilot CLI, Grok, VS Code, OpenCode, Pi, Google Antigravity, and Augment are configured from a single source of truth.
 
 Install: `npm install -g @sentry/dotagents`
 Run without installing: `npx @sentry/dotagents <command>`
@@ -158,7 +158,7 @@ targets = ["claude", "cursor", "codex", "copilot", "grok", "opencode", "pi"]
 |-------|------|----------|---------|-------------|
 | `version` | integer | Yes | -- | Schema version. Always `1`. |
 | `defaultRepositorySource` | string | No | `github` | Host used for shorthand `owner/repo` skill sources. Valid values: `github`, `gitlab`. |
-| `agents` | string[] | No | `[]` | Agent tool IDs: `claude`, `cursor`, `codex`, `copilot`, `grok`, `vscode`, `opencode`, `pi`, `antigravity`. Creates symlinks and config files for each where supported. `grok` is a plugin-only target. |
+| `agents` | string[] | No | `[]` | Agent tool IDs: `claude`, `cursor`, `codex`, `copilot`, `grok`, `vscode`, `opencode`, `pi`, `antigravity`, `augment`. Creates symlinks and config files for each where supported. `grok` is a plugin-only target. |
 | `subagents` | table[] | No | `[]` | Custom subagent declarations. Generates runtime-specific files for Claude, Cursor, Codex, and OpenCode. |
 | `plugins` | table[] | No | `[]` | Plugin declarations. Installs canonical bundles into `.agents/plugins/` and generates runtime plugin outputs for Claude, Cursor, Codex, Copilot, Grok, OpenCode, and Pi skill projection where supported. |
 | `minimum_release_age` | integer | No | -- | Minimum commit age, in minutes, before a git skill, subagent, or plugin can install. |
@@ -218,6 +218,7 @@ Config files generated per agent:
 - Cursor: `.cursor/mcp.json` (JSON)
 - Pi: `.pi/mcp.json` (JSON); requires Pi 0.99 or later
 - Google Antigravity: `.agents/mcp_config.json` (JSON, shared)
+- Augment: `.augment/settings.json` (JSON, shared with other Augment settings)
 - Codex: `.codex/config.toml` (TOML, shared with other Codex config)
 - VS Code: `.vscode/mcp.json` (JSON)
 - OpenCode: `.opencode/opencode.jsonc` by default (JSONC, shared). Existing `.opencode/opencode.json`, `opencode.jsonc`, or `opencode.json` files are reused in precedence order.
@@ -228,6 +229,8 @@ Copilot accepts both bare server maps and `mcpServers` documents. Global MCP use
 Pi 0.99+ supports `[[mcp]]` declarations over stdio and Streamable HTTP. With `pi` in `agents`, dotagents writes `.pi/mcp.json` for project scope and `~/.pi/agent/mcp.json` for global scope, or `$PI_CODING_AGENT_DIR/mcp.json` when overridden (`~` is expanded). Existing unrelated servers and top-level settings are preserved. Pi server names allow only letters, digits, underscores, and hyphens. URLs must be literal; `${VAR}` references work in headers and environment values. Pi only reads project MCP config after the project is trusted; use `pi mcp list --json` to check connections and `pi mcp login <server>` for OAuth. Plugin-bundled MCP is not projected to Pi yet.
 
 Google Antigravity reads project skills from `.agents/skills/` and links global skills into `~/.gemini/config/skills/`. With `antigravity` in `agents`, dotagents writes MCP servers to `.agents/mcp_config.json` for project scope and `~/.gemini/config/mcp_config.json` for global scope. Existing unrelated servers and top-level settings are preserved. Antigravity does not expand `${VAR}` references, so URLs and header values must be literal. Stdio servers inherit Antigravity's environment, so `env` names are not written. A fresh `~/.agents/agents.toml` does not include `antigravity`; add it to `agents` explicitly.
+
+Augment (Auggie CLI) reads skills from `.agents/skills/` and `~/.agents/skills/` natively. With `augment` in `agents`, dotagents writes MCP servers under `mcpServers` in `.augment/settings.json` for project scope and `~/.augment/settings.json` for global scope, with an explicit `type` (`stdio` or `http`); `${VAR}` references are passed through for Augment to expand. Project hooks go under `hooks` in the same `.augment/settings.json`, using Claude's hook format with `UserPromptSubmit` written as Augment's `PromptSubmit`. Existing servers, hooks outside dotagents' declarations, and other settings such as `model` are preserved.
 
 ### Hooks
 
@@ -243,6 +246,7 @@ Hook config files per agent:
 - Claude: `.claude/settings.json` (merged into existing file)
 - Cursor: `.cursor/hooks.json` (dedicated file, events mapped to Cursor equivalents)
 - VS Code: `.claude/settings.json` (same file as Claude)
+- Augment: `.augment/settings.json` (merged into existing file; `UserPromptSubmit` is written as `PromptSubmit`)
 - Codex/OpenCode: not supported
 
 Cursor event mapping:
@@ -534,6 +538,7 @@ Check selected-scope health: gitignore setup where applicable, installed skills 
 | `opencode` | OpenCode | `.opencode` | (reads `.agents/skills/` natively) | `.opencode/opencode.jsonc` by default | Not supported | `.opencode/agents/*.md` |
 | `pi` | Pi | `.pi` | (reads `.agents/skills/` natively) | `.pi/mcp.json` | Not supported | Not supported |
 | `antigravity` | Google Antigravity | `.agents` | Project: reads `.agents/skills/`; global: `~/.gemini/config/skills/` symlink | `.agents/mcp_config.json` | Not supported | Not supported |
+| `augment` | Augment | `.augment` | (reads `.agents/skills/` natively) | `.augment/settings.json` | `.augment/settings.json` | Not supported |
 
 Claude uses `.claude/skills/`, and Cursor shares the same Claude-compatible skills symlink. Codex, VS Code, and OpenCode read `.agents/skills/` directly.
 

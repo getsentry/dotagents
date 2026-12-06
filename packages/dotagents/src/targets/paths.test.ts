@@ -94,6 +94,13 @@ describe("getUserMcpTarget", () => {
     });
   });
 
+  it("augment uses the shared user settings file", () => {
+    expect(getUserMcpTarget("augment")).toEqual({
+      filePath: join(home, ".augment", "settings.json"),
+      shared: true,
+    });
+  });
+
   it("throws for unknown agent", () => {
     expect(() => getUserMcpTarget("emacs")).toThrow("Unknown agent");
   });

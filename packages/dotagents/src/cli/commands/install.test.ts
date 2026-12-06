@@ -2017,6 +2017,46 @@ source = "path:plugin-source"
     ]);
   });
 
+  it("merges Augment MCP servers and hooks into a shared .augment/settings.json", async () => {
+    const settingsPath = join(projectRoot, ".augment", "settings.json");
+    await mkdir(join(projectRoot, ".augment"), { recursive: true });
+    const manual = { type: "stdio", command: "manual-server" };
+    await writeFile(settingsPath, JSON.stringify({ model: "sonnet", mcpServers: { manual } }));
+    await writeFile(
+      join(projectRoot, "agents.toml"),
+      `version = 1
+agents = ["augment"]
+
+[[mcp]]
+name = "local"
+command = "node"
+args = ["server.mjs"]
+env = ["TOOLS_TOKEN"]
+
+[[mcp]]
+name = "remote"
+url = "https://example.com/mcp"
+headers = { Authorization = "Bearer \${API_TOKEN}" }
+
+[[hooks]]
+event = "UserPromptSubmit"
+command = "check.sh"
+`,
+    );
+
+    await runInstall({ scope: resolveScope("project", projectRoot) });
+
+    expect(JSON.parse(await readFile(settingsPath, "utf-8"))).toEqual({
+      model: "sonnet",
+      mcpServers: {
+        manual,
+        local: { type: "stdio", command: "node", args: ["server.mjs"], env: { TOOLS_TOKEN: "${TOOLS_TOKEN}" } },
+        remote: { type: "http", url: "https://example.com/mcp", headers: { Authorization: "Bearer ${API_TOKEN}" } },
+      },
+      hooks: { PromptSubmit: [{ hooks: [{ type: "command", command: "check.sh" }] }] },
+    });
+  });
+
   it("leaves project-owned Claude hooks unchanged when no hooks are declared", async () => {
     const settingsDir = join(projectRoot, ".claude");
     const settingsPath = join(settingsDir, "settings.json");

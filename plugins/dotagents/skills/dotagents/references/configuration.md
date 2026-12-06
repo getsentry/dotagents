@@ -106,6 +106,7 @@ MCP configs are written per-agent in the appropriate format:
 - OpenCode: `.opencode/opencode.jsonc` by default (JSONC, shared); existing nested or root OpenCode config files are reused.
 - GitHub Copilot: `.mcp.json` or an existing `.github/mcp.json`; global scope uses `$COPILOT_HOME/mcp-config.json` (default `~/.copilot/mcp-config.json`).
 - Google Antigravity: `.agents/mcp_config.json`; global scope uses `~/.gemini/config/mcp_config.json`. URLs and header values must be literal, and `env` names are not written because stdio servers inherit Antigravity's environment.
+- Augment: `.augment/settings.json` (shared with other Augment settings); global scope uses `~/.augment/settings.json`.
 
 ## Hooks
 
@@ -124,6 +125,7 @@ Hook configs are written per-agent:
 - Claude: `.claude/settings.json` (merged into existing file)
 - Cursor: `.cursor/hooks.json` (dedicated file, events mapped to Cursor equivalents)
 - VS Code: `.claude/settings.json` (same file as Claude)
+- Augment: `.augment/settings.json` (merged into existing file; `UserPromptSubmit` is written as `PromptSubmit`)
 - Codex/OpenCode: not supported (warnings emitted during install/sync)
 
 **Cursor event mapping:**
