@@ -634,6 +634,7 @@ Location: `~/.local/dotagents/` (override: `DOTAGENTS_STATE_DIR`)
 |----------|-------------|
 | `DOTAGENTS_STATE_DIR` | Override cache location (default: `~/.local/dotagents`) |
 | `DOTAGENTS_HOME` | Override global-scope location (default: `~/.agents`) |
+| `DOTAGENTS_NO_UPDATE_CHECK` | Set to `1` to skip the daily npm update check and its `~/.dotagents/update-check.json` cache |
 | `COPILOT_HOME` | Override Copilot's global skill and MCP location with a non-empty absolute path (default when unset: `~/.copilot`) |
 | `PI_CODING_AGENT_DIR` | Override Pi's global config directory (default `~/.pi/agent`); a leading `~` is expanded |
 

@@ -489,6 +489,8 @@ Plugin lock entries use the same source-resolution fields under `[plugins.<name>
 
 The CLI binary is `dotagents`. During development, run it with `pnpm dev -- <command>` or `tsx`. Published packages are built with `tsc` and run on Node.js 20+.
 
+After a command, the CLI checks npm for a newer version at most once a day (cached in `~/.dotagents/update-check.json`). Setting `DOTAGENTS_NO_UPDATE_CHECK=1` skips the request and the cache.
+
 ### Scope selection
 
 The scope-aware commands `init`, `install`, `add`, `remove`, `sync`, `list`, `mcp`, `trust`, and `doctor` use global scope by default. Global state is rooted at `DOTAGENTS_HOME` when set and otherwise at `~/.agents/`; this selection does not depend on the current directory, Git repository, or a nearby `agents.toml`.
