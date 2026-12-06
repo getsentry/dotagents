@@ -517,9 +517,7 @@ async function editTrustSource(
 /**
  * Generate a minimal agents.toml scaffold.
  */
-export function generateDefaultConfig(opts?: DefaultConfigOptions | string[]): string {
-  // Backwards compat: bare string[] treated as agents list
-  const options: DefaultConfigOptions = Array.isArray(opts) ? { agents: opts } : (opts ?? {});
+export function generateDefaultConfig(options: DefaultConfigOptions = {}): string {
   let config = `version = 1\n`;
 
   if (options.agents && options.agents.length > 0) {

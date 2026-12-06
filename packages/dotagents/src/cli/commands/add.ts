@@ -6,12 +6,7 @@ import * as clack from "@clack/prompts";
 import type { MultiSelectOptions, SelectOptions } from "@clack/prompts";
 import chalk from "chalk";
 import { loadConfig } from "../../config/loader.js";
-import {
-  isWildcardDep,
-  GITHUB_HTTPS_URL,
-  GITLAB_HTTPS_URL,
-  agentsConfigSchema,
-} from "../../config/schema.js";
+import { isWildcardDep, agentsConfigSchema } from "../../config/schema.js";
 import {
   addPluginsToConfig,
   addSkillToConfig,
@@ -19,6 +14,8 @@ import {
 } from "../../config/writer.js";
 import {
   applyDefaultRepositorySource,
+  GITHUB_HTTPS_URL,
+  GITLAB_HTTPS_URL,
   isExplicitSourceSpecifier,
   parseOwnerRepoShorthand,
   parseSource,

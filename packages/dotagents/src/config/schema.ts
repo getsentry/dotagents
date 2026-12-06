@@ -9,14 +9,6 @@ import {
   type RepositorySource,
 } from "@sentry/dotagents-lib";
 
-export {
-  GITHUB_HTTPS_URL,
-  GITHUB_SSH_URL,
-  GITLAB_HTTPS_URL,
-  GITLAB_SSH_URL,
-};
-export type { RepositorySource };
-
 /**
  * Source specifier patterns (inferred from value):
  *   owner/repo          -- shorthand (resolved via defaultRepositorySource)

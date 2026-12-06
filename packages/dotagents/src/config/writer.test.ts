@@ -43,8 +43,8 @@ describe("writer", () => {
       expect(content).not.toContain("[trust]");
     });
 
-    it("backwards-compat: accepts bare string[]", () => {
-      const content = generateDefaultConfig(["claude"]);
+    it("writes the agents list", () => {
+      const content = generateDefaultConfig({ agents: ["claude"] });
       expect(content).toContain('agents = ["claude"]');
     });
 

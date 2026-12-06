@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { mkdir, rm } from "node:fs/promises";
-import { isWildcardDep, type AgentsConfig, type RepositorySource, type SkillDependency } from "../../../config/schema.js";
+import { isWildcardDep, type AgentsConfig, type SkillDependency } from "../../../config/schema.js";
 import type { Lockfile, LockedSkill } from "../../../lockfile/schema.js";
 import type { ScopeRoot } from "../../../scope.js";
 import { isInPlaceSkill, managedSkillPath } from "../../../utils/fs.js";
@@ -14,6 +14,7 @@ import {
   TrustError,
   type ResolvedSkill,
   type CacheReuse,
+  type RepositorySource,
   validateTrustedSource,
 } from "@sentry/dotagents-lib";
 import { getCacheStateDir, HOST_SCAN_DIRS } from "../../cache.js";

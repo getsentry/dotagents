@@ -1,4 +1,5 @@
-export { loadConfig, ConfigError, agentsConfigSchema, isWildcardDep } from "./config/index.js";
+export { loadConfig, ConfigError } from "./config/loader.js";
+export { agentsConfigSchema, isWildcardDep } from "./config/schema.js";
 export type {
   AgentsConfig,
   SkillDependency,
@@ -9,33 +10,25 @@ export type {
   SubagentConfig,
   PluginConfig,
   TrustConfig,
-} from "./config/index.js";
+} from "./config/schema.js";
 
 export { resolveScope } from "./scope.js";
 export type { Scope, ScopeRoot } from "./scope.js";
 
-export {
-  getAgent,
-  allAgentIds,
-  writeMcpConfigs,
-  verifyMcpConfigs,
-  projectMcpResolver,
-  getUserMcpTarget,
-  userMcpResolver,
-} from "./agents/index.js";
-export type {
-  AgentDefinition,
-  McpDeclaration,
-  McpConfigSpec,
-  McpTargetResolver,
-} from "./agents/index.js";
+export { getAgent, allAgentIds } from "./targets/registry.js";
+export { writeMcpConfigs, verifyMcpConfigs, projectMcpResolver } from "./targets/mcp-writer.js";
+export type { McpTargetResolver } from "./targets/mcp-writer.js";
+export { getUserMcpTarget, userMcpResolver } from "./targets/paths.js";
+export type { AgentDefinition, McpDeclaration, McpConfigSpec } from "./targets/types.js";
 
-export { writeAgentsGitignore, ensureRootGitignoreEntries } from "./gitignore/index.js";
+export { writeAgentsGitignore, ensureRootGitignoreEntries } from "./gitignore/writer.js";
 
-export { ensureSkillsSymlink, verifySymlinks } from "./symlinks/index.js";
+export { ensureSkillsSymlink, verifySymlinks } from "./symlinks/manager.js";
 
-export { lockfileSchema, loadLockfile, LockfileError, writeLockfile } from "./lockfile/index.js";
-export type { Lockfile, LockedSkill, LockedSubagent, LockedPlugin } from "./lockfile/index.js";
+export { lockfileSchema } from "./lockfile/schema.js";
+export type { Lockfile, LockedSkill, LockedSubagent, LockedPlugin } from "./lockfile/schema.js";
+export { loadLockfile, LockfileError } from "./lockfile/loader.js";
+export { writeLockfile } from "./lockfile/writer.js";
 
 // ---------------------------------------------------------------------------
 // Re-exports from @sentry/dotagents-lib.
