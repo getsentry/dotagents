@@ -1,21 +1,27 @@
 # Configuration (agents.toml)
 
-See [config-schema.md](config-schema.md) for the complete schema reference.
-
-## Minimal Example
+## Top Level
 
 ```toml
 version = 1
-agents = ["claude"]
+agents = ["claude", "cursor"]
 
 [[skills]]
 name = "find-bugs"
 source = "getsentry/skills"
 ```
 
-## Skills
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `version` | integer | required | Must be `1` |
+| `agents` | string[] | `[]` | Agent targets, see [Agents](#agents) |
+| `defaultRepositorySource` | string | `github` | Host for `owner/repo` shorthand: `github` or `gitlab` |
+| `minimum_release_age` | integer | none | Minutes a git commit must age before install. Local and well-known sources are not affected |
+| `minimum_release_age_exclude` | string[] | `[]` | Sources that skip the age gate, e.g. `["getsentry/*"]` |
 
-Each skill requires `name` and `source`. Optionally pin with `ref` or specify a subdirectory with `path`.
+`[project] name` is an optional display name. `[symlinks] targets` is legacy; targets now come from `agents`.
+
+## Skills
 
 ```toml
 [[skills]]
@@ -25,24 +31,24 @@ ref = "v1.0.0"
 path = "plugins/sentry-skills/skills/find-bugs"
 ```
 
-**Source formats:**
+| Field | Required | Description |
+|-------|----------|-------------|
+| `name` | Yes | Matches `^[a-zA-Z0-9][a-zA-Z0-9._-]*$` |
+| `source` | Yes | See source formats below |
+| `ref` | No | Tag, branch, or commit to pin |
+| `path` | No | Skill directory within the source |
 
-| Format | Example | Resolves to |
-|--------|---------|-------------|
-| GitHub shorthand | `getsentry/skills` | `https://github.com/getsentry/skills.git` |
-| GitHub pinned | `getsentry/skills@v1.0.0` | Same, checked out at `v1.0.0` |
-| GitHub HTTPS | `https://github.com/owner/repo` | URL used directly |
-| GitHub SSH | `git@github.com:owner/repo.git` | SSH clone |
-| GitLab HTTPS | `https://gitlab.com/group/repo` | URL used directly |
-| Git URL | `git:https://git.corp.dev/team/skills` | Any non-GitHub git remote |
-| Well-known HTTPS | `https://cli.sentry.dev` | HTTP source using `.well-known/skills/` |
-| Local | `path:./my-skills/custom` | Relative to the selected scope root |
-
-**Skill name rules:** Must start with alphanumeric, contain only `[a-zA-Z0-9._-]`.
+| Source format | Example |
+|---------------|---------|
+| GitHub shorthand | `getsentry/skills` |
+| GitHub pinned | `getsentry/skills@v1.0.0` |
+| GitHub or GitLab HTTPS | `https://github.com/owner/repo` |
+| GitHub SSH | `git@github.com:owner/repo.git` |
+| Any other git remote | `git:https://git.corp.dev/team/skills` |
+| Well-known HTTPS | `https://cli.sentry.dev` (uses `.well-known/skills/`) |
+| Local | `path:./my-skills/custom` (relative to the scope root) |
 
 ### Wildcard Skills
-
-Add all skills from a source with a single entry:
 
 ```toml
 [[skills]]
@@ -52,65 +58,57 @@ path = "skills/engineering"
 exclude = ["deprecated-skill"]
 ```
 
-During `install`, dotagents recursively discovers skills under `path` and installs each one except those in `exclude`. Use `path = "."` for the complete source root. The path cannot escape the source root, and well-known HTTPS sources do not support wildcard path scoping. Each skill gets its own lockfile entry. Use `npx @sentry/dotagents add <source> --all` globally or add `--project` for a repository-local wildcard.
+`install` finds every skill under `path` and installs each one not in `exclude`. `path = "."` means the source root. The path cannot leave the source. Well-known sources do not support `path` here. Each skill gets its own lockfile entry. `add <source> --all` writes this entry.
 
 ## Trust
 
-Restrict which sources are allowed. Without a `[trust]` section, all sources are allowed.
+Without a `[trust]` section, all sources are allowed.
 
 ```toml
-# Allow all sources explicitly
-[trust]
-allow_all = true
-```
-
-```toml
-# Restrict to specific GitHub orgs and repos
 [trust]
 github_orgs = ["getsentry"]
 github_repos = ["external-org/specific-repo"]
-git_domains = ["git.corp.example.com"]
+git_domains = ["git.corp.example.com", "gitlab.com/myorg"]
 ```
 
-- GitHub sources match against `github_orgs` (by owner) or `github_repos` (exact owner/repo)
-- Git URL sources match against `git_domains` (supports domain path prefixes, e.g., `gitlab.com/myorg`)
-- Local `path:` sources are always allowed
-- A source passes if it matches any rule (org OR repo OR domain/path prefix)
+| Field | Matches |
+|-------|---------|
+| `allow_all` | Any source. Overrides the other fields |
+| `github_orgs` | GitHub sources by owner |
+| `github_repos` | Exact `owner/repo` |
+| `git_domains` | `git:` URLs by domain or domain path prefix |
 
-Trust is validated before any network operations in `add` and `install`.
+A source passes if it matches any rule. `path:` sources are always allowed. `add` and `install` check trust before any network call.
 
 ## MCP Servers
 
-Declare MCP servers that get written to each agent's config.
-
 ```toml
-# Stdio transport
 [[mcp]]
 name = "github"
 command = "npx"
 args = ["-y", "@modelcontextprotocol/server-github"]
 env = ["GITHUB_TOKEN"]
 
-# Streamable HTTP transport
 [[mcp]]
 name = "remote-api"
 url = "https://mcp.example.com/mcp"
 headers = { Authorization = "Bearer token" }
 ```
 
-MCP configs are written per-agent in the appropriate format:
-- Claude: `.mcp.json` (JSON)
-- Cursor: `.cursor/mcp.json` (JSON)
-- Codex: `.codex/config.toml` (TOML, shared with other Codex config)
-- VS Code: `.vscode/mcp.json` (JSON)
-- OpenCode: `.opencode/opencode.jsonc` by default (JSONC, shared); existing nested or root OpenCode config files are reused.
-- GitHub Copilot: `.mcp.json` or an existing `.github/mcp.json`; global scope uses `$COPILOT_HOME/mcp-config.json` (default `~/.copilot/mcp-config.json`).
-- Google Antigravity: `.agents/mcp_config.json`; global scope uses `~/.gemini/config/mcp_config.json`. URLs and header values must be literal, and `env` names are not written because stdio servers inherit Antigravity's environment.
-- Augment: `.augment/settings.json` (shared with other Augment settings); global scope uses `~/.augment/settings.json`.
+Stdio servers need `command` (optional `args`, and `env` names to pass through). Streamable HTTP servers need `url` (optional `headers`).
+
+Project config files per agent:
+- Claude: `.mcp.json`
+- Cursor: `.cursor/mcp.json`
+- Codex: `.codex/config.toml` (shared with other Codex config)
+- VS Code: `.vscode/mcp.json`
+- OpenCode: `.opencode/opencode.jsonc`, or an existing OpenCode config file
+- GitHub Copilot: `.mcp.json` or an existing `.github/mcp.json`. Global: `$COPILOT_HOME/mcp-config.json`
+- Pi: `.pi/mcp.json`
+- Antigravity: `.agents/mcp_config.json`. Global: `~/.gemini/config/mcp_config.json`. URLs and headers must be literal. `env` names are not written; servers inherit Antigravity's environment
+- Augment: `.augment/settings.json` (shared with other Augment settings)
 
 ## Hooks
-
-Declare hooks for agent tool events.
 
 ```toml
 [[hooks]]
@@ -119,24 +117,15 @@ matcher = "Bash"
 command = "my-lint-check"
 ```
 
-**Supported events:** `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `Stop`
+`event` is `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, or `Stop`. `matcher` is an optional tool name; omit it for all tools.
 
-Hook configs are written per-agent:
-- Claude: `.claude/settings.json` (merged into existing file)
-- Cursor: `.cursor/hooks.json` (dedicated file, events mapped to Cursor equivalents)
-- VS Code: `.claude/settings.json` (same file as Claude)
-- Augment: `.augment/settings.json` (merged into existing file; `UserPromptSubmit` is written as `PromptSubmit`)
-- Codex/OpenCode: not supported (warnings emitted during install/sync)
-
-**Cursor event mapping:**
-- `PreToolUse` -> `beforeShellExecution` + `beforeMCPExecution`
-- `PostToolUse` -> `afterFileEdit`
-- `UserPromptSubmit` -> `beforeSubmitPrompt`
-- `Stop` -> `stop`
+Hook files per agent:
+- Claude and VS Code: `.claude/settings.json`
+- Cursor: `.cursor/hooks.json`. `PreToolUse` becomes `beforeShellExecution` and `beforeMCPExecution`, `PostToolUse` becomes `afterFileEdit`, `UserPromptSubmit` becomes `beforeSubmitPrompt`, `Stop` becomes `stop`
+- Augment: `.augment/settings.json`. `UserPromptSubmit` is written as `PromptSubmit`
+- Codex, OpenCode, Copilot, Pi, Antigravity: not supported; install and sync warn
 
 ## Subagents
-
-Declare portable or native subagent artifacts with `[[subagents]]`. dotagents installs canonical files in the selected scope's managed agents directory and writes runtime-specific files for supported agents.
 
 ```toml
 [[subagents]]
@@ -146,9 +135,9 @@ path = "agents/code-reviewer.md"
 targets = ["claude", "codex", "opencode"]
 ```
 
-## Plugins
+Fields match skills (`name`, `source`, `ref`, `path`), plus `targets`, a subset of `agents`. Canonical files go in the scope's managed agents directory. dotagents writes runtime files for supported agents.
 
-Declare plugin bundles with `[[plugins]]`. dotagents installs canonical bundles in the selected scope's managed plugins directory and generates runtime-specific plugin outputs for configured targets.
+## Plugins
 
 ```toml
 [[plugins]]
@@ -158,91 +147,55 @@ path = "plugins/review-tools"
 targets = ["claude", "cursor", "codex", "copilot", "grok", "opencode", "pi"]
 ```
 
-Plugin declarations work in global and project scope. Canonical bundles and runtime projections use the selected scope's paths.
-
-Global bundles live under `~/.agents/plugins/`. Runtime outputs use global
-Claude, Cursor, Codex, Copilot, Grok (`~/.grok/plugins/`), OpenCode, and Pi
-locations.
+Fields match subagents. `targets` defaults to `agents`. Well-known HTTPS sources are not supported. Bundles go in `.agents/plugins/` or `~/.agents/plugins/`, and dotagents writes runtime outputs for each target.
 
 ## Agents
 
-The `agents` array controls which agent tools get symlinks and configs.
+Valid `agents`: `claude`, `cursor`, `codex`, `vscode`, `opencode`, `copilot`, `pi`, `antigravity`, `augment`. `grok` is also accepted, for plugin output only.
 
-```toml
-agents = ["claude", "cursor", "codex", "copilot", "vscode", "grok", "opencode", "pi"]
-```
-
-Each agent gets:
-- A `<agent-dir>/skills/` symlink pointing to the selected scope's managed skills directory (Claude, Cursor)
-- Or native project discovery from the selected scope's managed skills directory (Codex, GitHub Copilot, VS Code, OpenCode)
-- MCP server configs in the agent's config file
-- Hook configs (where supported)
-- Subagent and plugin runtime outputs (where supported)
+- Claude and Cursor get a `.claude/skills/` symlink to the managed skills directory
+- Codex, VS Code, OpenCode, Copilot, Pi, Antigravity, and Augment read `.agents/skills/` natively. Global Copilot skills follow `$COPILOT_HOME/skills/`; global Antigravity skills use `~/.gemini/config/skills/`
+- Antigravity and Augment are opt-in: a fresh global `agents.toml` leaves them out
 
 ## Scopes
 
-### Global Scope (default)
+Global (default) uses `DOTAGENTS_HOME` or `~/.agents/`. `--global` is the explicit spelling; `--user` is an alias.
 
-Operates on `DOTAGENTS_HOME` or `~/.agents/` in every directory. Unqualified commands select this scope. `--global` is the explicit spelling and `--user` is a compatibility alias.
+Project (`--project`) uses the Git repository root, or the current directory outside Git. `--project init` creates `agents.toml`; other project commands require it and never fall back to global. Never combine `--project` with `--global` or `--user`. Switching scope never copies or merges config.
 
-```bash
-npx @sentry/dotagents add getsentry/skills --all
-npx @sentry/dotagents add getsentry/agent-plugins review-tools
-npx @sentry/dotagents install
-```
+## Lockfile (agents.lock)
 
-Global skill links include `~/.claude/skills/` for Claude and Cursor and
-`$COPILOT_HOME/skills/` for Copilot (default `~/.copilot/skills/`).
-
-### Project Scope (`--project`)
-
-Operates on the containing Git repository root, or current directory outside Git. `--project init` may create `agents.toml`; other commands require it and never fall back globally.
-
-```bash
-npx @sentry/dotagents --project init
-npx @sentry/dotagents --project add getsentry/skills --all
-npx @sentry/dotagents --project install
-```
-
-Do not combine `--project` with `--global` or `--user`. dotagents never copies, merges, or removes config when switching scopes.
-
-## Minimum Release Age
-
-Use `minimum_release_age` to require git commits to age before install. The value is in minutes. Local and well-known HTTPS sources are not affected.
+Generated. Do not edit.
 
 ```toml
-minimum_release_age = 60
-minimum_release_age_exclude = ["getsentry/*"]
+version = 1
+
+[skills.find-bugs]
+source = "getsentry/skills@v1.0.0"
+resolved_url = "https://github.com/getsentry/skills.git"
+resolved_path = "plugins/sentry-skills/skills/find-bugs"
+resolved_ref = "v1.0.0"
+resolved_commit = "0123456789abcdef0123456789abcdef01234567"
 ```
 
-Use `minimum_release_age_exclude` for trusted sources that can bypass the age gate.
+`[subagents.<name>]` and `[plugins.<name>]` use the same fields. `resolved_ref` is omitted for the default branch. `resolved_commit` is informational. Local sources record `source` only.
 
 ## Project Gitignore
 
-In project scope, dotagents generates `.agents/.gitignore` listing managed skills, subagents, and plugins. In-place skills (`path:.agents/skills/...`) and in-place plugin sources are not gitignored since they must be tracked in git. Global scope does not modify repository gitignore files.
+`init` adds `agents.lock` and `.agents/.gitignore` to the root `.gitignore`. `.agents/.gitignore` lists managed skills, subagents, and plugins. In-place sources (`path:.agents/skills/...`) stay tracked. If the entries are missing, `install` and `sync` warn; `--project doctor --fix` adds them. Global scope never touches repository gitignore files.
 
-Two files are added to the root `.gitignore` during `init`:
-- `agents.lock` — tracks managed skills, subagents, and plugins
-- `.agents/.gitignore` — excludes managed skill directories, subagent files, and plugin bundles
+## Caching and Environment
 
-If these entries are missing, project `install` and `sync` warn. Run `npx @sentry/dotagents --project doctor --fix` to add them.
+| Variable | Purpose |
+|----------|---------|
+| `DOTAGENTS_STATE_DIR` | Cache location (default `~/.local/dotagents`) |
+| `DOTAGENTS_HOME` | Global scope location (default `~/.agents`) |
+| `COPILOT_HOME` | Copilot global skills and MCP location, an absolute path (default `~/.copilot`) |
 
-## Caching
-
-- Cache location: `~/.local/dotagents/` (override with `DOTAGENTS_STATE_DIR`)
-- Git sources use shallow clones and refresh on every install
-- Well-known HTTPS sources refresh after a 24-hour TTL
+Git sources are shallow clones, fetched on every install. Well-known sources refresh after 24 hours.
 
 ## Troubleshooting
 
-**Skills not installing:**
-- Check project `agents.toml` syntax with `npx @sentry/dotagents --project list`
-- Verify source is accessible (`git clone` the URL manually)
-- Check trust config if using restricted mode
-- Run `npx @sentry/dotagents --project doctor` to check project health
-
-**Symlinks broken:**
-- Run `npx @sentry/dotagents --project sync` to repair project state
-
-**Configuration issues:**
-- Run `npx @sentry/dotagents --project doctor --fix` to auto-repair project gitignore, legacy config fields, and managed hooks
+- Skills not installing: check syntax with `--project list`, clone the source by hand, check `[trust]`, run `--project doctor`
+- Broken symlinks: `--project sync`
+- Gitignore, legacy fields, or managed hooks: `--project doctor --fix`
