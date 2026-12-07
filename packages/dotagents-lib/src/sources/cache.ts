@@ -23,9 +23,11 @@ export function sanitizeCacheKey(url: string): string {
   const stripped = url
     .replace(/^[a-z]+:\/\//i, "")
     .replace(/^\/+/, "")
+    // Windows drive roots (C:\repo, file:///C:/repo) become a plain "C" segment.
+    .replace(/^([a-z]):(?=[\\/])/i, "$1")
     .replace(/\.git$/, "");
   const segments = stripped
-    .split("/")
+    .split(/[\\/]/)
     .filter((seg) => seg !== "" && seg !== "." && seg !== "..");
   return segments.join("/");
 }

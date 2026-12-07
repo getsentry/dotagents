@@ -330,8 +330,9 @@ dotagents doctor [--fix]
 
 Check the selected scope and fix supported issues. Verifies installed skills
 and plugins, reports hybrid diagnostics in the `plugin compatibility` check,
-checks plugin runtime projections, and detects legacy config fields. Project
-scope also checks gitignore setup, symlinks, and managed hooks. Use
+and checks plugin runtime projections. Project
+scope also checks gitignore setup, symlinks, and managed hooks. Global scope
+checks the per-skill links in `~/.claude/skills/` and `--fix` repairs them. Use
 `dotagents sync` in the same scope to repair generated runtime configs.
 
 Options:
@@ -387,7 +388,7 @@ Status output:
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `version` | integer | -- | Schema version. Always `1`. |
-| `agents` | string[] | `[]` | Agent targets: `claude`, `cursor`, `codex`, `copilot`, `grok`, `vscode`, `opencode`, `pi`, `antigravity`. `grok` is a plugin-only target. |
+| `agents` | string[] | `[]` | Agent targets: `claude`, `cursor`, `codex`, `copilot`, `grok`, `vscode`, `opencode`, `pi`, `antigravity`, `augment`. `grok` is a plugin-only target. |
 | `subagents` | table[] | `[]` | Custom subagent declarations for Claude, Cursor, Codex, and OpenCode |
 | `plugins` | table[] | `[]` | Plugin declarations for Claude, Cursor, Codex, Copilot, Grok, OpenCode, and Pi. |
 | `minimum_release_age` | integer | -- | Minimum commit age, in minutes, before a git skill, subagent, or plugin can install. |
@@ -434,6 +435,12 @@ Google Antigravity uses `.agents/mcp_config.json` in project scope and
 `${VAR}` references, so URLs and header values must be literal. Stdio servers
 inherit Antigravity's environment, so `env` names are not written. A fresh
 global setup does not include `antigravity`; add it to `agents` explicitly.
+
+Augment uses `.augment/settings.json` in project scope and
+`~/.augment/settings.json` globally. Servers are written under `mcpServers`
+with an explicit `type`, and other settings in the file are preserved.
+Project hooks are written under `hooks` in the same file, with
+`UserPromptSubmit` written as Augment's `PromptSubmit`.
 
 ### Hooks
 
@@ -567,5 +574,6 @@ dotagents --project install
 | --- | --- |
 | `DOTAGENTS_STATE_DIR` | Override cache location. Default: `~/.local/dotagents`. |
 | `DOTAGENTS_HOME` | Override global-scope location. Default: `~/.agents`. |
+| `DOTAGENTS_NO_UPDATE_CHECK` | Set to `1` to skip the daily npm update check and its `~/.dotagents/update-check.json` cache. |
 | `COPILOT_HOME` | Override Copilot's global skills and MCP location with a non-empty absolute path. Default when unset: `~/.copilot`. |
 | `PI_CODING_AGENT_DIR` | Override Pi's global config directory (default `~/.pi/agent`). A leading `~` is expanded. |

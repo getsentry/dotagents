@@ -44,7 +44,7 @@ async function writeTextIfChanged(filePath: string, content: string): Promise<bo
   try {
     if (await readFile(filePath, "utf-8") === content) {return false;}
   } catch (err) {
-    if (!isNotFoundError(err)) {throw err;}
+    if (!hasErrorCode(err, "ENOENT")) {throw err;}
   }
   await writeFile(filePath, content, "utf-8");
   return true;
@@ -57,7 +57,7 @@ export async function isManagedJsonFile(filePath: string): Promise<boolean> {
       return true;
     }
   } catch (err) {
-    if (!isNotFoundError(err)) {throw err;}
+    if (!hasErrorCode(err, "ENOENT")) {throw err;}
   }
   try {
     const parsed = JSON.parse(await readFile(filePath, "utf-8"));
@@ -76,7 +76,7 @@ async function writeManagedMarker(filePath: string): Promise<boolean> {
       return false;
     }
   } catch (err) {
-    if (!isNotFoundError(err)) {throw err;}
+    if (!hasErrorCode(err, "ENOENT")) {throw err;}
   }
 
   await mkdir(dirname(filePath), { recursive: true });
@@ -100,8 +100,4 @@ async function writeManagedMarker(filePath: string): Promise<boolean> {
 
 export function managedJsonMarkerPath(filePath: string): string {
   return `${filePath}${MANAGED_MARKER_SUFFIX}`;
-}
-
-export function isNotFoundError<Value>(err: Value): boolean {
-  return hasErrorCode(err, "ENOENT");
 }

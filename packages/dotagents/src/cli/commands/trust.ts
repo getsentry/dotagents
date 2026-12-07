@@ -1,7 +1,8 @@
 import { parseArgs } from "node:util";
 import chalk from "chalk";
+import type { RepositorySource } from "@sentry/dotagents-lib";
 import { loadConfig } from "../../config/loader.js";
-import type { AgentsConfig, RepositorySource } from "../../config/schema.js";
+import type { AgentsConfig } from "../../config/schema.js";
 import { addTrustSource, removeTrustSource } from "../../config/writer.js";
 import type { ScopeRoot } from "../../scope.js";
 import { ensureUserScopeBootstrapped } from "../ensure-user-scope.js";

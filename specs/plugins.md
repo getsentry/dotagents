@@ -357,6 +357,8 @@ The owning client's native manifest remains authoritative and is never
 overwritten by a generated adapter. Other selected clients receive only core
 metadata and convention-based Agent Skills. Native commands, agents, rules,
 hooks, and MCP references are not translated across clients.
+A native `mcpServers` field may be a path, an inline server object, or an
+array of either; inline servers are preserved only in the owning manifest.
 
 This is a conservative reverse import, not lossless conversion to Agent Plugins.
 Native MCP conversion and registered extension normalization require explicit

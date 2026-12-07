@@ -1555,9 +1555,9 @@ source = "path:plugin-source/review-tools"
       ));
       expect(codexMarketplace["name"]).toBe("dotagents");
       expect(await readlink(join(scope.skillsDir, "review"))).toBe("../plugins/review-tools/skills/review");
-      expect((await lstat(join(userHome, ".claude", "skills"))).isSymbolicLink()).toBe(true);
-      expect(await readlink(join(userHome, ".claude", "skills"))).toBe(
-        relative(join(userHome, ".claude"), scope.skillsDir),
+      expect((await lstat(join(userHome, ".claude", "skills"))).isDirectory()).toBe(true);
+      expect(await readlink(join(userHome, ".claude", "skills", "review"))).toBe(
+        relative(join(userHome, ".claude", "skills"), join(scope.skillsDir, "review")),
       );
       expect(await readlink(join(userHome, ".config", "opencode", "skills", "review"))).toContain(
         join("user-agents", "plugins", "review-tools", "skills", "review"),
@@ -2019,6 +2019,46 @@ source = "path:plugin-source"
     expect(settings.hooks.PreToolUse).toEqual([
       { matcher: "Bash", hooks: [{ type: "command", command: ".agents/hooks/block-rm.sh" }] },
     ]);
+  });
+
+  it("merges Augment MCP servers and hooks into a shared .augment/settings.json", async () => {
+    const settingsPath = join(projectRoot, ".augment", "settings.json");
+    await mkdir(join(projectRoot, ".augment"), { recursive: true });
+    const manual = { type: "stdio", command: "manual-server" };
+    await writeFile(settingsPath, JSON.stringify({ model: "sonnet", mcpServers: { manual } }));
+    await writeFile(
+      join(projectRoot, "agents.toml"),
+      `version = 1
+agents = ["augment"]
+
+[[mcp]]
+name = "local"
+command = "node"
+args = ["server.mjs"]
+env = ["TOOLS_TOKEN"]
+
+[[mcp]]
+name = "remote"
+url = "https://example.com/mcp"
+headers = { Authorization = "Bearer \${API_TOKEN}" }
+
+[[hooks]]
+event = "UserPromptSubmit"
+command = "check.sh"
+`,
+    );
+
+    await runInstall({ scope: resolveScope("project", projectRoot) });
+
+    expect(JSON.parse(await readFile(settingsPath, "utf-8"))).toEqual({
+      model: "sonnet",
+      mcpServers: {
+        manual,
+        local: { type: "stdio", command: "node", args: ["server.mjs"], env: { TOOLS_TOKEN: "${TOOLS_TOKEN}" } },
+        remote: { type: "http", url: "https://example.com/mcp", headers: { Authorization: "Bearer ${API_TOKEN}" } },
+      },
+      hooks: { PromptSubmit: [{ hooks: [{ type: "command", command: "check.sh" }] }] },
+    });
   });
 
   it("leaves project-owned Claude hooks unchanged when no hooks are declared", async () => {

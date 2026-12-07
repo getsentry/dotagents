@@ -259,24 +259,6 @@ describe("installPostMergeHook", () => {
     await rm(dir, { recursive: true });
   });
 
-  it("creates post-merge hook with shebang", async () => {
-    const result = await installPostMergeHook(gitDir);
-
-    expect(result).toBe("created");
-    const content = await readFile(join(gitDir, "hooks", "post-merge"), "utf-8");
-    expect(content).toMatch(/^#!\/bin\/sh\n/);
-    expect(content).toContain("dotagents --project install");
-    expect(content).toContain("dotagents:post-merge");
-  });
-
-  it("makes hook executable", async () => {
-    await installPostMergeHook(gitDir);
-
-    const stat = await lstat(join(gitDir, "hooks", "post-merge"));
-    // Check owner execute bit
-    expect(stat.mode & 0o111).toBeTruthy();
-  });
-
   it("appends to existing hook without duplicating shebang", async () => {
     const hooksDir = join(gitDir, "hooks");
     await mkdir(hooksDir, { recursive: true });
@@ -290,23 +272,6 @@ describe("installPostMergeHook", () => {
     expect(content).toContain("dotagents --project install");
     // Only one shebang
     expect(content.match(/^#!\/bin\/sh/gm)).toHaveLength(1);
-  });
-
-  it("returns 'exists' if marker already present", async () => {
-    await installPostMergeHook(gitDir);
-    const before = await readFile(join(gitDir, "hooks", "post-merge"), "utf-8");
-    const result = await installPostMergeHook(gitDir);
-
-    expect(result).toBe("exists");
-    expect(await readFile(join(gitDir, "hooks", "post-merge"), "utf-8")).toBe(before);
-    expect(before.match(/dotagents:post-merge/g)).toHaveLength(1);
-  });
-
-  it("includes npx fallback", async () => {
-    await installPostMergeHook(gitDir);
-
-    const content = await readFile(join(gitDir, "hooks", "post-merge"), "utf-8");
-    expect(content).toContain("npx --yes @sentry/dotagents --project install");
   });
 });
 

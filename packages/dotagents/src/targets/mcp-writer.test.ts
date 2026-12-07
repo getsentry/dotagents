@@ -487,6 +487,24 @@ describe("writeMcpConfigs", () => {
     expect(await readFile(filePath, "utf-8")).toBe(malformed);
   });
 
+  it("merges into an empty shared config file", async () => {
+    // Antigravity creates its MCP config as a 0-byte file on first run.
+    const filePath = join(dir, ".opencode", "opencode.jsonc");
+    await mkdir(dirname(filePath), { recursive: true });
+    await writeFile(filePath, "\n");
+
+    const result = await reconcileMcpConfigs(
+      ["opencode"],
+      [STDIO_SERVER],
+      projectMcpResolver(dir),
+      "apply",
+    );
+
+    expect(result.unresolved).toEqual([]);
+    expect(result.written).toEqual([filePath]);
+    expect(await readFile(filePath, "utf-8")).toContain(STDIO_SERVER.name);
+  });
+
   it("does not rewrite unchanged shared config files", async () => {
     const filePath = join(dir, ".claude.json");
     const resolver = () => ({ filePath, shared: true });

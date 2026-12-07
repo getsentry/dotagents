@@ -10,8 +10,9 @@ import { wildcardContainsLockedSkill } from "../../lockfile/wildcard.js";
 import { addSkillToConfig } from "../../config/writer.js";
 import { filterManagedPluginSkillNames } from "../../gitignore/skills.js";
 import { writeAgentsGitignore, checkRootGitignoreEntries } from "../../gitignore/writer.js";
-import { ensureSkillsSymlink, verifySymlinks } from "../../symlinks/manager.js";
-import { skillSymlinkTargets } from "../../targets/skill-symlinks.js";
+import { ensureSkillLinks, ensureSkillsSymlink, shareSkillDirs, verifySymlinks } from "../../symlinks/manager.js";
+import { linksSkillsIndividually, skillSymlinkTargets } from "../../targets/skill-symlinks.js";
+import { skillLinkConflict } from "./install/agent-runtime.js";
 import { reconcileMcpConfigs, toMcpDeclarations, projectMcpResolver } from "../../targets/mcp-writer.js";
 import { reconcileHookConfigs, toHookDeclarations, projectHookResolver } from "../../targets/hook-writer.js";
 import { projectSubagentResolver, reconcileSubagentConfigs, userSubagentResolver } from "../../subagents/writer.js";
@@ -92,6 +93,20 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
       message: `Plugin "${name}" resolves to .agents/plugins/${name}. Same-project plugins cannot be installed into the same project; use an external source path or a separate repo.`,
     });
   }
+  const symlinkTargets = skillSymlinkTargets(
+    scope,
+    config.agents,
+    config.symlinks?.targets,
+  );
+  const linkedTargets = symlinkTargets.filter((target) => linksSkillsIndividually(scope, target));
+  let symlinksRepaired = 0;
+  // Share skills created directly in ~/.claude/skills; step 1 then adopts them.
+  for (const target of linkedTargets) {
+    const { changes } = await ensureSkillLinks(agentsDir, target);
+    symlinksRepaired += changes.length;
+    await shareSkillDirs(agentsDir, target);
+  }
+
   // 1. Adopt orphaned skills (installed but not in agents.toml)
   if (existsSync(skillsDir)) {
     const adoptedLockEntries: Record<string, { source: string }> = {};
@@ -251,13 +266,10 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
   }
 
   // 4. Verify and repair symlinks
-  let symlinksRepaired = 0;
-  const symlinkTargets = skillSymlinkTargets(
-    scope,
-    config.agents,
-    config.symlinks?.targets,
+  const symlinkIssues = await verifySymlinks(
+    agentsDir,
+    symlinkTargets.filter((target) => !linkedTargets.includes(target)),
   );
-  const symlinkIssues = await verifySymlinks(agentsDir, symlinkTargets);
   for (const issue of symlinkIssues) {
     await ensureSkillsSymlink(agentsDir, issue.target);
     symlinksRepaired++;
@@ -402,6 +414,15 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
       message: issue.issue,
     });
   }
+
+  // 9. Per-skill links last, so they include adopted and projected plugin skills
+  for (const target of linkedTargets) {
+    const { changes, conflicts } = await ensureSkillLinks(agentsDir, target);
+    symlinksRepaired += changes.length;
+    for (const path of conflicts) {
+      issues.push({ type: "symlink", name: path, message: skillLinkConflict(path) });
+    }
+  }
   return {
     issues,
     adopted,
@@ -466,6 +487,7 @@ export default async function sync(_args: string[], context: CommandContext): Pr
 
   for (const issue of result.issues) {
     switch (issue.type) {
+      case "symlink":
       case "mcp":
       case "hooks":
       case "subagents":

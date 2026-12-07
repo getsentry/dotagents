@@ -63,6 +63,7 @@ Manage MCP server declarations.
 Pi 0.99+ uses .pi/mcp.json (project) or ~/.pi/agent/mcp.json (global).
 PI_CODING_AGENT_DIR overrides Pi's global config directory.
 Antigravity uses .agents/mcp_config.json (project) or ~/.gemini/config/mcp_config.json (global).
+Augment uses .augment/settings.json (project) or ~/.augment/settings.json (global).
 
 Subcommands:
   add             Add an MCP server declaration

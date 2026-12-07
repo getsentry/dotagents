@@ -93,7 +93,7 @@ targets = ["claude", "cursor", "codex", "copilot", "grok", "opencode", "pi"]
 |-------|----------|-------------|
 | `version` | Yes | Schema version. Always `1`. |
 | `defaultRepositorySource` | No | Host used for shorthand `owner/repo` skill sources. Valid values: `github`, `gitlab`. Defaults to `github`. |
-| `agents` | No | Array of agent tool IDs. Valid: `claude`, `cursor`, `codex`, `copilot`, `vscode`, `grok`, `opencode`, `pi`, `antigravity`. Defaults to `[]`. When set, dotagents creates skills symlinks and runtime config files for each agent where supported. `grok` is a plugin-only target. |
+| `agents` | No | Array of agent tool IDs. Valid: `claude`, `cursor`, `codex`, `copilot`, `vscode`, `grok`, `opencode`, `pi`, `antigravity`, `augment`. Defaults to `[]`. When set, dotagents creates skills symlinks and runtime config files for each agent where supported. `grok` is a plugin-only target. |
 | `project` | No | Project metadata. |
 | `symlinks` | No | Symlink configuration (legacy — prefer `agents` for new projects). |
 | `skills` | No | Skill dependencies (array of tables). |
@@ -194,7 +194,7 @@ A server must have either `command` (stdio) or `url` (Streamable HTTP), but not 
 
 #### `[[hooks]]`
 
-Hook declarations. Each entry defines a hook that dotagents will configure for agents that support hooks (Claude, Cursor, VS Code).
+Hook declarations. Each entry defines a hook that dotagents will configure for agents that support hooks (Claude, Cursor, VS Code, Augment).
 
 | Field | Required | Description |
 |-------|----------|-------------|
@@ -292,10 +292,13 @@ Global scope installs canonical plugins into `~/.agents/plugins/<name>/`. It gen
 | `opencode` | OpenCode | `.opencode` | `.opencode/opencode.jsonc` | JSONC (shared) | `.opencode/agents/*.md` |
 | `pi` | Pi | `.pi` | `.pi/mcp.json` | JSON (shared) | Not supported |
 | `antigravity` | Google Antigravity | `.agents` | `.agents/mcp_config.json` | JSON (shared) | Not supported |
+| `augment` | Augment | `.augment` | `.augment/settings.json` | JSON (shared) | Not supported |
 
 Pi 0.99+ supports `[[mcp]]` declarations over stdio and Streamable HTTP. With `pi` in `agents`, dotagents writes `.pi/mcp.json` for project scope and `~/.pi/agent/mcp.json` for global scope, or `$PI_CODING_AGENT_DIR/mcp.json` when overridden (`~` is expanded). Existing unrelated servers and top-level settings are preserved. Pi server names allow only letters, digits, underscores, and hyphens. URLs must be literal; `${VAR}` references work in headers and environment values. Pi only reads project MCP config after the project is trusted; use `pi mcp list --json` to check connections and `pi mcp login <server>` for OAuth. Plugin-bundled MCP is not projected to Pi yet.
 
 Google Antigravity reads project skills from `.agents/skills/` and links global skills into `~/.gemini/config/skills/`. With `antigravity` in `agents`, dotagents writes MCP servers to `.agents/mcp_config.json` for project scope and `~/.gemini/config/mcp_config.json` for global scope. Existing unrelated servers and top-level settings are preserved. Antigravity does not expand `${VAR}` references, so URLs and header values must be literal. Stdio servers inherit Antigravity's environment, so `env` names are not written. A fresh `~/.agents/agents.toml` does not include `antigravity`; add it to `agents` explicitly.
+
+Augment (Auggie CLI) reads skills from `.agents/skills/` and `~/.agents/skills/` natively. With `augment` in `agents`, dotagents writes MCP servers under `mcpServers` in `.augment/settings.json` for project scope and `~/.augment/settings.json` for global scope, with an explicit `type` (`stdio` or `http`); `${VAR}` references are passed through for Augment to expand. Project hooks go under `hooks` in the same `.augment/settings.json`, using Claude's hook format with `UserPromptSubmit` written as Augment's `PromptSubmit`. Existing servers, hooks outside dotagents' declarations, and other settings such as `model` are preserved.
 
 Each agent has its own MCP config format. dotagents translates the universal `[[mcp]]` declarations into the format each tool expects during `install` and `sync`. Grok is currently supported for plugin projections only.
 
@@ -374,7 +377,7 @@ source = "https://cli.sentry.dev"
 
 Any bare `https://` URL that doesn't match GitHub or GitLab patterns is treated as a well-known source candidate. If the well-known endpoint doesn't exist, the error message suggests using the `git:` prefix.
 
-Skills are cached locally with the same 24h TTL as git sources. On fetch failure with existing cache, stale cache is used (same offline behavior as git).
+Skills are cached locally and refreshed after 24 hours. If a refresh fails, the stale cache is used.
 
 #### `git:<url>` -- non-GitHub git
 
@@ -491,6 +494,8 @@ Plugin lock entries use the same source-resolution fields under `[plugins.<name>
 
 The CLI binary is `dotagents`. During development, run it with `pnpm dev -- <command>` or `tsx`. Published packages are built with `tsc` and run on Node.js 20+.
 
+After a command, the CLI checks npm for a newer version at most once a day (cached in `~/.dotagents/update-check.json`). Setting `DOTAGENTS_NO_UPDATE_CHECK=1` skips the request and the cache.
+
 ### Scope selection
 
 The scope-aware commands `init`, `install`, `add`, `remove`, `sync`, `list`, `mcp`, `trust`, and `doctor` use global scope by default. Global state is rooted at `DOTAGENTS_HOME` when set and otherwise at `~/.agents/`; this selection does not depend on the current directory, Git repository, or a nearby `agents.toml`.
@@ -550,7 +555,7 @@ dotagents install
 **Behavior:**
 1. Read `agents.toml`
 2. For each skill:
-   a. Resolve source (check cache with TTL-based refresh, clone/fetch if needed)
+   a. Resolve source (clone it, or fetch the cached clone)
    b. Discover skill within the repo
    c. Copy the skill directory into the selected scope's managed skills directory
 3. Resolve configured subagents
@@ -723,21 +728,19 @@ dotagents doctor [--fix]
 
 **Checks:**
 1. `agents.toml` exists
-2. No legacy fields (`pin`, `gitignore`) in `agents.toml`
-3. No legacy fields (`commit`, `integrity`) in `agents.lock`
-4. In project scope, the root `.gitignore` has required entries (`agents.lock`, `.agents/.gitignore`)
-5. In project scope, generated files are not tracked by Git
-6. In project scope, the managed post-merge hook does not contain legacy bare install commands
-7. In project scope, `.agents/.gitignore` exists
-8. The selected scope's managed skills directory exists
-9. All declared skills are installed
-10. All declared plugins are installed
-11. Hybrid plugin compatibility diagnostics are reported
-12. Generated plugin runtime artifacts are intact
-13. In project scope, symlinks are intact
+2. In project scope, the root `.gitignore` has required entries (`agents.lock`, `.agents/.gitignore`)
+3. In project scope, generated files are not tracked by Git
+4. In project scope, the managed post-merge hook does not contain legacy bare install commands
+5. In project scope, `.agents/.gitignore` exists
+6. The selected scope's managed skills directory exists
+7. All declared skills are installed
+8. All declared plugins are installed
+9. Hybrid plugin compatibility diagnostics are reported
+10. Generated plugin runtime artifacts are intact
+11. In project scope, symlinks are intact
 
 **Flags:**
-- `--fix`: Auto-fix issues where possible (add gitignore entries, remove legacy fields, create missing `.agents/.gitignore`, and repair legacy managed project hooks)
+- `--fix`: Auto-fix issues where possible (add gitignore entries, create missing `.agents/.gitignore`, and repair legacy managed project hooks)
 
 ### `dotagents list`
 
@@ -885,123 +888,8 @@ For each target in the array, dotagents creates `<target>/skills/ -> .agents/ski
 - If `<target>/skills/` is already a correct symlink, no action needed
 - `dotagents sync` verifies and repairs broken symlinks
 
----
+### Global Claude skills
 
-## Project Source Layout
+At global scope, `~/.claude/skills/` (Claude and Cursor) stays a real directory with one link per skill in `~/.agents/skills/`, because Claude Code keeps its own folders there (claude.ai skills in `synced/`, plus `.trash/` and `.staging/`) and they must not reach other agents. An older directory link is replaced and those folders move back. `sync` moves a skill created directly in `~/.claude/skills/` into `~/.agents/skills/`, links it, and declares it; `doctor` reports missing or stale links. OpenCode reads `~/.claude/skills/` itself, so set `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` to keep claude.ai skills out of OpenCode. Copilot and Antigravity keep the directory link.
 
-```
-dotagents/
-  AGENTS.md                  # Agent instructions
-  agents.toml                # Self-dogfooding
-  agents.lock                # Tracks managed skills, subagents, and plugins (gitignored)
-  warden.toml                # Warden config for code analysis
-  package.json               # pnpm workspace root
-  pnpm-workspace.yaml
-  specs/
-    SPEC.md                  # This file
-  docs/                      # Next.js docs site
-  packages/
-    dotagents/               # @sentry/dotagents CLI and host library
-      src/
-        index.ts             # Host public API re-exports
-        scope.ts             # Project/user scope resolution
-        cli/
-          index.ts           # CLI entry point, command routing
-          update-notifier.ts # npm update check
-          commands/
-            init.ts
-            install.ts
-            add.ts
-            remove.ts
-            sync.ts
-            list.ts
-            mcp.ts
-            trust.ts
-            doctor.ts
-        targets/
-          types.ts           # Target agent interfaces and MCP/hook declarations
-          registry.ts        # Target registry (claude, cursor, codex, vscode, opencode, copilot)
-          definitions/       # Per-target definitions
-          mcp-writer.ts      # MCP config file generation per target
-          hook-writer.ts     # Hook config file generation per target
-          paths.ts           # Target config path resolution
-          errors.ts          # Target-specific error types
-        subagents/
-          types.ts           # Subagent declaration and runtime projection types
-          identity.ts        # Runtime subagent identity parsing
-          store.ts           # Canonical installed subagent loading/writing
-          writer.ts          # Runtime subagent config generation
-          format.ts          # Subagent serialization and managed markers
-        plugins/
-          schema.ts          # Plugin manifest schema
-          store.ts           # Canonical installed plugin loading/writing
-          targets.ts         # Plugin target selection and validation
-          runtime/           # Target-specific plugin runtime projection
-        agents/
-          index.ts           # Compatibility re-export barrel
-        config/              # agents.toml schema, loader, writer
-        lockfile/            # agents.lock schema, loader, writer
-        symlinks/            # Symlink create/verify/repair
-        gitignore/           # .agents/.gitignore generation
-        utils/               # Host-local helpers
-    dotagents-lib/           # @sentry/dotagents-lib reusable core
-      src/
-        index.ts             # Library public API
-        skills/              # SKILL.md loader, discovery, resolver
-        plugins/             # Plugin manifests, discovery, resolution
-        sources/             # git, cache, local, well-known source handling
-        trust/               # Trust policy validation
-        utils/               # exec and filesystem helpers
-```
-
-## Dependencies
-
-### Runtime
-
-| Package | Purpose |
-|---------|---------|
-| `smol-toml` | TOML parsing and serialization |
-| `zod` | Runtime schema validation (v4, imported as `zod/v4`) |
-| `chalk` | Terminal colors |
-| `@clack/prompts` | Interactive CLI prompts |
-| `yaml` | SKILL.md frontmatter parsing in `@sentry/dotagents-lib` |
-
-### Dev
-
-| Package | Purpose |
-|---------|---------|
-| `typescript` | Type checking (strict mode) |
-| `vitest` | Testing framework |
-| `oxlint` | Linting (with `--deny-warnings`) |
-| `tsx` | Dev-time TypeScript execution |
-| `simple-git-hooks` | Pre-commit hook management |
-| `lint-staged` | Run oxlint on staged files |
-| `@types/node` | Node.js type definitions |
-
-No git library -- dotagents uses the `git` CLI directly with non-interactive mode. SKILL.md frontmatter is parsed with the `yaml` package.
-
-## Build and Distribution
-
-### Development
-
-```bash
-pnpm dev -- init          # Run via tsx
-npx tsx packages/dotagents/src/cli/index.ts  # Direct execution
-```
-
-### Package Build
-
-```bash
-pnpm build
-```
-
-Both workspace packages build TypeScript into `dist/`. The CLI package exposes `dist/cli/index.js` as the `dotagents` binary.
-
-### Distribution
-
-npm is the supported distribution channel:
-
-```bash
-npm install -g @sentry/dotagents
-npx @sentry/dotagents <command>
-```
+Each run of `init`, `install`, `sync`, and `remove` (and `doctor --fix`) makes `~/.claude/skills/` a real directory, moves `synced/`, `.trash/`, and `.staging/` back from `~/.agents/skills/` when missing there, links every other non-hidden entry of `~/.agents/skills/` (including projected plugin skills), and removes links into `~/.agents/skills/` whose target is gone. A name already used by a real directory or another link is left alone with a warning. Moves use `rename`; across filesystems dotagents stops with an error instead of copying.

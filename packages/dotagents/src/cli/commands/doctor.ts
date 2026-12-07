@@ -1,7 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
-import { parse as parseTOML } from "smol-toml";
-import { isObject } from "../../utils/type-guards.js";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import chalk from "chalk";
 import { filterManagedPluginSkillNames } from "../../gitignore/skills.js";
@@ -9,9 +7,8 @@ import { checkRootGitignoreEntries, ensureRootGitignoreEntries, writeAgentsGitig
 import { loadConfig } from "../../config/loader.js";
 import { isWildcardDep } from "../../config/schema.js";
 import { loadLockfile } from "../../lockfile/loader.js";
-import { writeLockfile } from "../../lockfile/writer.js";
-import { verifySymlinks } from "../../symlinks/manager.js";
-import { skillSymlinkTargets } from "../../targets/skill-symlinks.js";
+import { ensureSkillLinks, shareSkillDirs, verifySymlinks } from "../../symlinks/manager.js";
+import { linksSkillsIndividually, skillSymlinkTargets } from "../../targets/skill-symlinks.js";
 import { findGitDir, type ScopeRoot } from "../../scope.js";
 import { commandPrefix, type CommandContext } from "../context.js";
 import { inspectPostMergeHook, updateManagedPostMergeHook } from "../post-merge-hook.js";
@@ -56,73 +53,9 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
 
   const config = await loadConfig(scope.configPath);
 
-  // 2. Check for legacy fields in agents.toml (raw TOML parsing)
-  const rawConfig = parseTOML(await readFile(scope.configPath, "utf-8"));
-
-  if ("pin" in rawConfig) {
-    const fixFn = async () => {
-      const content = await readFile(scope.configPath, "utf-8");
-      const cleaned = content
-        .split("\n")
-        .filter((line) => !/^\s*pin\s*=/.test(line))
-        .join("\n");
-      await writeFile(scope.configPath, cleaned, "utf-8");
-    };
-    checks.push({
-      name: "legacy pin field",
-      status: "warn",
-      message: "agents.toml contains 'pin' which is no longer used in v1. Remove it.",
-      fix: fixFn,
-    });
-  }
-
-  if ("gitignore" in rawConfig) {
-    const fixFn = async () => {
-      const content = await readFile(scope.configPath, "utf-8");
-      const cleaned = content
-        .split("\n")
-        .filter((line) => {
-          const trimmed = line.trim();
-          return !/^\s*gitignore\s*=/.test(line) && !trimmed.startsWith("# Managed skills are gitignored") && !trimmed.startsWith("# Check skills into git");
-        })
-        .join("\n");
-      await writeFile(scope.configPath, cleaned, "utf-8");
-    };
-    checks.push({
-      name: "legacy gitignore field",
-      status: "warn",
-      message: "agents.toml contains 'gitignore' which is no longer used in v1. Gitignore is always managed. Remove it.",
-      fix: fixFn,
-    });
-  }
-
-  // 3. Check for legacy fields in agents.lock
   const lockfile = await loadLockfile(scope.lockPath);
-  if (lockfile && existsSync(scope.lockPath)) {
-    const rawLock = parseTOML(await readFile(scope.lockPath, "utf-8"));
-    const rawSkills = rawLock["skills"];
-    const hasLegacyLockFields = isObject(rawSkills) &&
-      !Array.isArray(rawSkills) && !(rawSkills instanceof Date) && Object.values(rawSkills).some(
-        (skill) => isObject(skill) &&
-          !Array.isArray(skill) && !(skill instanceof Date) &&
-          ("commit" in skill || "integrity" in skill),
-      );
 
-    if (hasLegacyLockFields) {
-      const fixFn = async () => {
-        // Re-write lockfile which will drop unknown fields
-        await writeLockfile(scope.lockPath, lockfile);
-      };
-      checks.push({
-        name: "legacy lockfile fields",
-        status: "warn",
-        message: "agents.lock contains 'commit' or 'integrity' fields from v0. These are no longer used.",
-        fix: fixFn,
-      });
-    }
-  }
-
-  // 4. Root .gitignore health check (project scope only)
+  // 2. Root .gitignore health check (project scope only)
   if (scope.scope === "project") {
     const missing = await checkRootGitignoreEntries(scope.root);
     if (missing.length > 0) {
@@ -139,7 +72,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
     }
   }
 
-  // 5. Check if generated files are tracked by git (project scope only)
+  // 3. Check if generated files are tracked by git (project scope only)
   if (scope.scope === "project") {
     const trackedFiles = await findTrackedGeneratedFiles(scope.root);
     if (trackedFiles.length > 0) {
@@ -154,7 +87,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
     }
   }
 
-  // 6. Legacy generated post-merge hook commands (project scope only)
+  // 4. Legacy generated post-merge hook commands (project scope only)
   if (scope.scope === "project") {
     const gitDir = findGitDir(scope.root);
     if (gitDir && await inspectPostMergeHook(gitDir) === "legacy") {
@@ -169,7 +102,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
     }
   }
 
-  // 7. .agents/.gitignore exists (project scope only)
+  // 5. .agents/.gitignore exists (project scope only)
   if (scope.scope === "project") {
     if (existsSync(`${scope.agentsDir}/.gitignore`)) {
       checks.push({ name: ".agents/.gitignore", status: "ok", message: ".agents/.gitignore exists." });
@@ -207,7 +140,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
     }
   }
 
-  // 8. Skills directory exists
+  // 6. Skills directory exists
   if (existsSync(scope.skillsDir)) {
     checks.push({ name: "skills directory", status: "ok", message: "Skills directory exists." });
   } else {
@@ -218,7 +151,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
     });
   }
 
-  // 9. Declared skills are installed
+  // 7. Declared skills are installed
   const declaredNames = getDeclaredSkillNames(config, lockfile);
   const missingSkills = declaredNames.filter((name) => !existsSync(`${scope.skillsDir}/${name}`));
   if (missingSkills.length > 0) {
@@ -233,7 +166,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
     checks.push({ name: "installed skills", status: "ok", message: "No skills declared." });
   }
 
-  // 10. Declared plugins are installed
+  // 8. Declared plugins are installed
   const sameProjectPlugins = scope.scope === "project"
     ? config.plugins
       .filter((plugin) => isSameProjectPluginConfig(plugin, scope.pluginsDir, scope.root))
@@ -299,7 +232,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
     }
   }
 
-  // 11. Symlinks (project scope only)
+  // 9. Symlinks (project scope only)
   if (scope.scope === "project" && existsSync(scope.agentsDir)) {
     const targets = skillSymlinkTargets(
       scope,
@@ -317,6 +250,42 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorResult> {
         });
       } else {
         checks.push({ name: "symlinks", status: "ok", message: "All symlinks intact." });
+      }
+    }
+  }
+
+  // 10. Per-skill links in ~/.claude/skills (user scope)
+  if (scope.scope === "user") {
+    const targets = skillSymlinkTargets(scope, config.agents)
+      .filter((target) => linksSkillsIndividually(scope, target));
+    for (const target of targets) {
+      const { changes, conflicts } = await ensureSkillLinks(scope.agentsDir, target, true);
+      if (changes.length > 0) {
+        checks.push({
+          name: "skill links",
+          status: "warn",
+          message: `${changes.length} change(s) needed: ${changes.join("; ")}.`,
+          fix: async () => {
+            await ensureSkillLinks(scope.agentsDir, target);
+          },
+        });
+      } else {
+        checks.push({ name: "skill links", status: "ok", message: `Skills linked into ${join(target, "skills")}.` });
+      }
+      const unshared = await shareSkillDirs(scope.agentsDir, target, true);
+      if (unshared.length > 0) {
+        checks.push({
+          name: "unshared skills",
+          status: "warn",
+          message: `${unshared.join(", ")} only in ${join(target, "skills")}. Run '${cmd} sync' to share them.`,
+        });
+      }
+      if (conflicts.length > 0) {
+        checks.push({
+          name: "skill link conflicts",
+          status: "warn",
+          message: `${conflicts.join(", ")} not linked to the shared skill of the same name. Rename or remove one.`,
+        });
       }
     }
   }
