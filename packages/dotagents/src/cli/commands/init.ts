@@ -162,6 +162,16 @@ export class InitError extends Error {
 
 class CancelledError extends Error {}
 
+function cancelled(): never {
+  clack.outro("Setup cancelled.");
+  throw new CancelledError();
+}
+
+function prompt<T>(result: T | symbol): T {
+  if (clack.isCancel(result)) {cancelled();}
+  return result;
+}
+
 const BANNER = `
      _       _                         _
   __| | ___ | |_  __ _  __ _  ___ _ __| |_ ___
@@ -176,16 +186,6 @@ async function runInteractiveInit(
   force?: boolean,
   services: InitServices = DEFAULT_INIT_SERVICES,
 ): Promise<void> {
-  function cancelled(): never {
-    clack.outro("Setup cancelled.");
-    throw new CancelledError();
-  }
-
-  function prompt<T>(result: T | symbol): T {
-    if (clack.isCancel(result)) {cancelled();}
-    return result;
-  }
-
   clack.intro(BANNER);
 
   const selectedAgents = prompt(
