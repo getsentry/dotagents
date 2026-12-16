@@ -28,7 +28,7 @@ export function interpolateEnvRefs(
   value: string,
   template: (varName: string) => string,
 ): string {
-  return value.replace(ENV_REF_RE, (_match, varName: string) => template(varName));
+  return value.replaceAll(ENV_REF_RE, (_match, varName: string) => template(varName));
 }
 
 /** Rewrite all header values with the target agent's environment syntax. */

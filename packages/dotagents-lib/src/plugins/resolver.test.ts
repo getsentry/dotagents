@@ -19,6 +19,9 @@ describe("plugin resolver library contract", () => {
     await rm(root, { recursive: true, force: true });
   });
 
+  const names = async (requested?: string[]) =>
+    (await discoverPlugins(root, requested)).map((candidate) => candidate.name).toSorted();
+
   it("resolves and loads a skill-only plugin without host config", async () => {
     const pluginDir = join(root, "source", "plugins", "review-tools");
     await mkdir(join(pluginDir, "skills", "review"), { recursive: true });
@@ -100,9 +103,6 @@ describe("plugin resolver library contract", () => {
       await mkdir(pluginDir, { recursive: true });
       await writeFile(join(pluginDir, "plugin.json"), JSON.stringify({ $schema: AGENT_PLUGIN_SCHEMA, name }));
     }
-
-    const names = async (requested?: string[]) =>
-      (await discoverPlugins(root, requested)).map((candidate) => candidate.name).toSorted();
 
     expect(await names(["alpha"])).toEqual(["alpha"]);
     expect(await names(["alpha", "missing"])).toEqual(["alpha"]);
