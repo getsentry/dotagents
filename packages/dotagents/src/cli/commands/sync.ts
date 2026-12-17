@@ -282,14 +282,12 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
 
   const mcpResult = await reconcileMcpConfigs(config.agents, mcpServers, mcpResolver, "apply");
   mcpRepaired = mcpResult.written.length;
-  if (mcpResult.unresolved.length > 0) {
-    for (const issue of mcpResult.unresolved) {
-      issues.push({
-        type: "mcp",
-        name: issue.agent,
-        message: issue.issue,
-      });
-    }
+  for (const issue of mcpResult.unresolved) {
+    issues.push({
+      type: "mcp",
+      name: issue.agent,
+      message: issue.issue,
+    });
   }
 
   // 6. Verify and repair hook configs (skip for user scope)
