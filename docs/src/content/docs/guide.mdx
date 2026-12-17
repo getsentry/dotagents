@@ -154,6 +154,17 @@ At global scope, `~/.claude/skills/` (Claude and Cursor) stays a real directory 
 `--global` selects global scope explicitly. `--user` remains a compatibility
 alias.
 
+## Generated Marketplace Name
+
+Claude Code, GitHub Copilot, Cursor, and Codex use `dotagents` for generated marketplaces. Native plugin selectors use `<name>@dotagents`.
+
+Existing Codex installations retain `dotagents-local` after an upgrade. To migrate:
+
+1. Remove each `<name>@dotagents-local` plugin and the `dotagents-local` marketplace.
+1. Run dotagents `install` or `sync`.
+1. Register the marketplace root for the project or global scope again.
+1. Install each plugin as `<name>@dotagents`.
+
 ## Plugin Activation
 
 `add` and `install` write plugin output for each agent. Some clients load that
@@ -164,9 +175,9 @@ Project scope, run from the project root:
 
 | Agent | dotagents writes | Native step |
 | --- | --- | --- |
-| Claude Code | `.claude-plugin/marketplace.json` (`dotagents`) and a native manifest when needed | `claude plugin marketplace add ./ --scope project`<br />`claude plugin install <name>@dotagents --scope project` |
-| GitHub Copilot | `.github/plugin/marketplace.json` (`dotagents`) | `copilot plugin marketplace add ./`<br />`copilot plugin install <name>@dotagents` |
-| Codex | `.agents/plugins/marketplace.json` (`dotagents-local`) and a native manifest when needed | `codex plugin marketplace add ./`<br />`codex plugin add <name>@dotagents-local` |
+| Claude Code | `.claude-plugin/marketplace.json` (`dotagents`) and a native manifest when needed | Run `claude plugin marketplace add ./ --scope project`, then run `claude plugin install <name>@dotagents --scope project`. |
+| GitHub Copilot | `.github/plugin/marketplace.json` (`dotagents`) | Run `copilot plugin marketplace add ./`, then run `copilot plugin install <name>@dotagents`. |
+| Codex | `.agents/plugins/marketplace.json` (`dotagents`) and a native manifest when needed | Run `codex plugin marketplace add ./`, then run `codex plugin add <name>@dotagents`. |
 | Cursor | `.cursor-plugin/marketplace.json` (`dotagents`) and a native manifest when needed | No CLI command. Activate the plugin in Cursor. |
 | Grok | `.grok/plugins/<name>/` | None |
 | OpenCode | `.opencode/skills/` links and MCP entries | None |
