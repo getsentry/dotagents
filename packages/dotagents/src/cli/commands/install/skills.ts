@@ -7,6 +7,7 @@ import { isInPlaceSkill, managedSkillPath } from "../../../utils/fs.js";
 import {
   applyDefaultRepositorySource,
   copyDir,
+  ensureCached,
   GitError,
   resolveSkill,
   resolveWildcardSkills,
@@ -25,6 +26,20 @@ interface ExpandedSkill {
   name: string;
   dep: SkillDependency;
   resolved?: ResolvedSkill;
+}
+
+/**
+ * Fetch each repository once per install run: later skills from the same repo
+ * and ref restore the checkout that the first one acquired.
+ */
+function fetchOncePerRun(): typeof ensureCached {
+  const acquired = new Map<string, CacheReuse>();
+  return async (opts) => {
+    const key = JSON.stringify([opts.stateDir, opts.cacheKey, opts.ref, opts.minimumReleaseAge]);
+    const result = await ensureCached({ ...opts, reuse: acquired.get(key) ?? opts.reuse });
+    acquired.set(key, { repoDir: result.repoDir, ref: opts.ref, commit: result.commit });
+    return result;
+  };
 }
 
 export interface InstallSkillsResult {
@@ -48,6 +63,7 @@ async function expandSkills(
     minimumReleaseAge?: number;
     minimumReleaseAgeExclude?: string[];
     reuse?: CacheReuse;
+    services: { ensureCached: typeof ensureCached };
   },
 ): Promise<ExpandedSkill[]> {
   const regularDeps = config.skills.filter((d) => !isWildcardDep(d));
@@ -77,6 +93,7 @@ async function expandSkills(
         minimumReleaseAge: opts.minimumReleaseAge,
         minimumReleaseAgeExclude: opts.minimumReleaseAgeExclude,
         reuse: opts.reuse,
+        services: opts.services,
       });
     } catch (err) {
       if (err instanceof GitError || err instanceof TrustError) {throw err;}
@@ -139,6 +156,7 @@ export async function installSkills(
   await mkdir(scope.skillsDir, { recursive: true });
 
   if (config.skills.length > 0) {
+    const services = { ensureCached: fetchOncePerRun() };
     const expanded = await expandSkills(
       {
         skills: config.skills,
@@ -150,6 +168,7 @@ export async function installSkills(
         minimumReleaseAge: config.minimum_release_age,
         minimumReleaseAgeExclude: config.minimum_release_age_exclude,
         reuse,
+        services,
       },
     );
 
@@ -179,6 +198,7 @@ export async function installSkills(
             minimumReleaseAge: config.minimum_release_age,
             minimumReleaseAgeExclude: config.minimum_release_age_exclude,
             reuse,
+            services,
           });
         } catch (err) {
           if (err instanceof GitError || err instanceof TrustError) {throw err;}
