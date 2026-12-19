@@ -202,6 +202,26 @@ describe("runInstall", () => {
     expect(gitignore).toContain("/skills/review");
   });
 
+  it("fetches a repository once per run for all of its skills", async () => {
+    await writeFile(
+      join(projectRoot, "agents.toml"),
+      `version = 1\n\n[[skills]]\nname = "pdf"\nsource = "git:${repoDir}"\n\n[[skills]]\nname = "review"\nsource = "git:${repoDir}"\n`,
+    );
+    const scope = resolveScope("project", projectRoot);
+    await runInstall({ scope });
+
+    const tracePath = join(tmpDir, "git-trace.log");
+    process.env["GIT_TRACE"] = tracePath;
+    try {
+      await runInstall({ scope });
+    } finally {
+      delete process.env["GIT_TRACE"];
+    }
+
+    const trace = await readFile(tracePath, "utf-8");
+    expect(trace.match(/built-in: git fetch/g)).toHaveLength(1);
+  });
+
   it("installs a local plugin and writes deterministic runtime artifacts", async () => {
     const sourceDir = join(projectRoot, "plugin-source", "review-tools");
     await mkdir(join(sourceDir, "skills", "review"), { recursive: true });
