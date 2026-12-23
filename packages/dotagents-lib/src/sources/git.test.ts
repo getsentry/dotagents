@@ -40,6 +40,7 @@ describe("clone", () => {
       "fetch",
       "--force",
       "--depth=1",
+      "--no-auto-maintenance",
       "--",
       "origin",
       sha,
@@ -134,6 +135,7 @@ describe("fetchAndReset", () => {
       "fetch",
       "--force",
       "--depth=1",
+      "--no-auto-maintenance",
       "--",
       "origin",
     ], { cwd: "/tmp/repo" });
@@ -153,6 +155,7 @@ describe("fetchRef", () => {
       "fetch",
       "--force",
       "--depth=1",
+      "--no-auto-maintenance",
       "--",
       "origin",
       "v0",
@@ -193,7 +196,7 @@ describe("findCommitOlderThan", () => {
     expect(mockExec).toHaveBeenNthCalledWith(
       1,
       "git",
-      ["fetch", "--force", "--unshallow", "--", "origin"],
+      ["fetch", "--force", "--unshallow", "--no-auto-maintenance", "--", "origin"],
       { cwd: "/tmp/repo" },
     );
     expect(mockExec).toHaveBeenNthCalledWith(

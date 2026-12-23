@@ -45,6 +45,12 @@ export class GitError extends Error {
 const SHA_LIKE = /^[0-9a-f]{7,40}$/i;
 
 /**
+ * Stops `git fetch` from starting background maintenance, which can rewrite
+ * `.git/shallow` while a later fetch is still using it.
+ */
+const NO_MAINTENANCE = ["--no-auto-maintenance"];
+
+/**
  * Clone a repo with --depth=1 into the given directory.
  * If ref is provided, clones that specific ref.
  *
@@ -100,7 +106,7 @@ export async function clone(
  */
 export async function fetchAndReset(repoDir: string, run: GitExecutor = exec): Promise<void> {
   try {
-    await run("git", ["fetch", "--force", "--depth=1", "--", "origin"], { cwd: repoDir });
+    await run("git", ["fetch", "--force", "--depth=1", ...NO_MAINTENANCE, "--", "origin"], { cwd: repoDir });
     await run("git", ["reset", "--hard", "FETCH_HEAD"], { cwd: repoDir });
   } catch (err) {
     if (err instanceof ExecError) {
@@ -115,7 +121,7 @@ export async function fetchAndReset(repoDir: string, run: GitExecutor = exec): P
  */
 export async function fetchRef(repoDir: string, ref: string, run: GitExecutor = exec): Promise<void> {
   try {
-    await run("git", ["fetch", "--force", "--depth=1", "--", "origin", ref], {
+    await run("git", ["fetch", "--force", "--depth=1", ...NO_MAINTENANCE, "--", "origin", ref], {
       cwd: repoDir,
     });
     await run("git", ["checkout", "FETCH_HEAD"], { cwd: repoDir });
@@ -165,7 +171,7 @@ export async function findCommitOlderThan(
   // Unshallow to get full history — needed to find commits older than the cutoff.
   // Only called when HEAD is too new, so the extra fetch is acceptable.
   try {
-    await run("git", ["fetch", "--force", "--unshallow", "--", "origin"], { cwd: repoDir });
+    await run("git", ["fetch", "--force", "--unshallow", ...NO_MAINTENANCE, "--", "origin"], { cwd: repoDir });
   } catch (err) {
     if (!(err instanceof ExecError)) {throw err;}
     // --unshallow fails on a complete (non-shallow) repository — that's fine
