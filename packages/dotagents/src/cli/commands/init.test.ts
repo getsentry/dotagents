@@ -19,6 +19,7 @@ const services = {
     installedPlugins: [],
     pruned: [],
     prunedPlugins: [],
+    skillWarnings: [],
     mcpWarnings: [],
     hookWarnings: [],
     subagentWarnings: [],

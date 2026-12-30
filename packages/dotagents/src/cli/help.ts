@@ -12,6 +12,7 @@ Options:
 
 Install or refresh dependencies declared in agents.toml.
 Preserve publisher-provided plugin manifests for their matching clients.
+A wildcard entry leaves a different skill of the same name that agents.lock does not list, and warns.
 
 Options:
   --frozen        Deprecated compatibility flag; normal install still runs

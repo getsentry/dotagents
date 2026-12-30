@@ -83,6 +83,8 @@ The optional project `post-merge` hook clears inherited Git repository variables
 
 All commands default to global scope (`~/.agents/`). `--global` selects it explicitly, and legacy `--user` remains a compatibility alias. `--project` selects repository-local state. Combining `--project` with either global alias is an error.
 
+A wildcard entry (`name = "*"`) does not replace a skill that dotagents does not manage: when a different one of that name is in the skills folder and `agents.lock` does not list it, `install` leaves it there and prints a warning.
+
 Removing a wildcard-provided skill updates the source's `exclude` array, including multiline arrays, and preserves comments. If saving the exclusion fails, the skill and lock entry stay intact.
 
 `trust add` and `trust remove` support inline and multiline arrays and preserve comments. Removing the last trusted source keeps an empty allow-list. If an edit cannot be applied safely, the config stays unchanged and the command fails.

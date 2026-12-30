@@ -555,7 +555,7 @@ dotagents install
 2. For each skill:
    a. Resolve source (clone it, or fetch the cached clone)
    b. Discover skill within the repo
-   c. Copy the skill directory into the selected scope's managed skills directory
+   c. Copy the skill directory into the selected scope's managed skills directory. A skill from a `name = "*"` entry never replaces a different directory that `agents.lock` does not list: install leaves it and prints a warning
 3. Resolve configured subagents
 4. Resolve and install configured plugins into `.agents/plugins/<name>/` for project scope or `~/.agents/plugins/<name>/` for global scope
 5. Write `agents.lock` with the current configured skills, subagents, and plugins

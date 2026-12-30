@@ -1,9 +1,9 @@
 import { resolve } from "node:path";
-import { mkdir, rm } from "node:fs/promises";
+import { lstat, mkdir, rm } from "node:fs/promises";
 import { isWildcardDep, type AgentsConfig, type SkillDependency } from "../../../config/schema.js";
 import type { Lockfile, LockedSkill } from "../../../lockfile/schema.js";
 import type { ScopeRoot } from "../../../scope.js";
-import { isInPlaceSkill, managedSkillPath } from "../../../utils/fs.js";
+import { differsFromSource, isInPlaceSkill, managedSkillPath } from "../../../utils/fs.js";
 import {
   applyDefaultRepositorySource,
   copyDir,
@@ -30,6 +30,7 @@ interface ExpandedSkill {
 export interface InstallSkillsResult {
   installed: string[];
   pruned: string[];
+  warnings: string[];
   lockEntries: Lockfile["skills"];
 }
 
@@ -135,6 +136,8 @@ export async function installSkills(
   const lockEntries: Lockfile["skills"] = {};
   const installed: string[] = [];
   const pruned: string[] = [];
+  const warnings: string[] = [];
+  const kept = new Set<string>();
 
   await mkdir(scope.skillsDir, { recursive: true });
 
@@ -187,7 +190,36 @@ export async function installSkills(
         }
       }
 
-      if (resolve(resolved.skillDir) !== resolve(destDir)) {
+      // Nobody asked for this name, so a skill the user wrote keeps its place.
+      const isInPlace = resolve(resolved.skillDir) === resolve(destDir);
+      const locked = lockfile?.skills[name];
+      const isLocal =
+        !!locked &&
+        locked.source.startsWith("path:") &&
+        resolve(scope.root, locked.source.slice("path:".length)) === resolve(destDir);
+      const isUnmanaged =
+        isWildcardDep(dep) &&
+        (!locked || isLocal) &&
+        !!(await lstat(destDir).catch(() => null));
+      if (
+        isUnmanaged &&
+        (isLocal || (await differsFromSource(destDir, resolved.skillDir).catch(() => true)))
+      ) {
+        if (isLocal) {lockEntries[name] = locked;}
+        kept.add(name.toLowerCase());
+        if (isInPlace) {
+          installed.push(name);
+        } else {
+          warnings.push(
+            `Skill "${name}" from "${dep.source}" was not installed: ${destDir} exists and is not managed by dotagents. ` +
+              "Remove or rename it, or add the name to the wildcard's exclude list.",
+          );
+        }
+        continue;
+      }
+
+      // An equal unmanaged copy is what an interrupted install left. It only lacks its lock entry.
+      if (!isUnmanaged && !isInPlace) {
         await copyDir(resolved.skillDir, destDir);
       }
 
@@ -200,6 +232,8 @@ export async function installSkills(
     for (const [name, locked] of Object.entries(lockfile.skills)) {
       if (lockEntries[name]) {continue;}
       if (isInPlaceSkill(locked.source)) {continue;}
+      // On a disk that ignores case, "Review" is the folder just kept as "review".
+      if (kept.has(name.toLowerCase())) {continue;}
       const skillPath = managedSkillPath(scope.skillsDir, name);
       if (!skillPath) {continue;}
       await rm(skillPath, { recursive: true, force: true });
@@ -207,5 +241,5 @@ export async function installSkills(
     }
   }
 
-  return { installed, pruned, lockEntries };
+  return { installed, pruned, warnings, lockEntries };
 }
