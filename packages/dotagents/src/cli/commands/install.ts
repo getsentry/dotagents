@@ -38,6 +38,7 @@ export interface InstallResult {
   installedPlugins: string[];
   pruned: string[];
   prunedPlugins: string[];
+  skillWarnings: string[];
   mcpWarnings: { agent: string; message: string }[];
   hookWarnings: { agent: string; message: string }[];
   subagentWarnings: { agent: string; name: string; message: string }[];
@@ -90,6 +91,7 @@ export async function runInstall(opts: InstallOptions): Promise<InstallResult> {
     installedPlugins: plugins.plugins.map((plugin) => plugin.name),
     pruned: skills.pruned,
     prunedPlugins: plugins.pruned,
+    skillWarnings: skills.warnings,
     mcpWarnings,
     hookWarnings,
     subagentWarnings,
@@ -134,6 +136,9 @@ export default async function install(args: string[], context: CommandContext): 
       console.log(
         chalk.yellow(`Pruned ${result.prunedPlugins.length} stale plugin(s): ${result.prunedPlugins.join(", ")}`),
       );
+    }
+    for (const message of result.skillWarnings) {
+      console.log(chalk.yellow(`  warn: ${message}`));
     }
     for (const w of result.mcpWarnings) {
       console.log(chalk.yellow(`  warn: ${w.message}`));

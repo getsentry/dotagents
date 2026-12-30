@@ -489,12 +489,11 @@ async function executeAdd(opts: AddOptions): Promise<DetailedAddResult> {
     progress?.start("Installing components");
     try {
       await mutateConfig();
-      if (reuse) {
-        await runInstall({ scope, reuse });
-      } else {
-        await runInstall({ scope });
-      }
+      const { skillWarnings } = await runInstall(reuse ? { scope, reuse } : { scope });
       progress?.stop("Installation complete");
+      for (const message of skillWarnings) {
+        console.warn(chalk.yellow(`  warn: ${message}`));
+      }
     } catch (err) {
       progress?.error("Installation failed");
       await writeFile(configPath, previousConfig, "utf-8");

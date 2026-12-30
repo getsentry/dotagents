@@ -103,7 +103,7 @@ Options:
 - `--name <name>` specifies which dependency to add. Repeatable.
 - `--skill <name>` is a compatibility alias for `--name` and does not force skill mode.
 - `--ref <ref>` pins to a specific tag, branch, or commit.
-- `--all` writes every currently discovered plugin explicitly in plugin mode. In skill mode it adds the existing wildcard entry (`name = "*"`), which can include future upstream skills.
+- `--all` writes every currently discovered plugin explicitly in plugin mode. In skill mode it adds the existing wildcard entry (`name = "*"`), which can include future upstream skills. A wildcard entry does not replace a different skill of the same name that `agents.lock` does not list: that one stays, with a warning.
 
 Plugin declarations record the exact discovered source path (`.` for a plugin
 at the source root), so later additions to the source cannot change selection.

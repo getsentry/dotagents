@@ -2738,6 +2738,58 @@ path = "reviewer.md"
     expect(result.installed).not.toContain("review");
   });
 
+  it("leaves a user's own skill alone when a wildcard source has one of that name", async () => {
+    await ensureGitRepo();
+    await writeFile(
+      join(projectRoot, "agents.toml"),
+      `version = 1\n\n[[skills]]\nname = "*"\nsource = "git:${repoDir}"\n`,
+    );
+    const scope = resolveScope("project", projectRoot);
+    const pdf = join(scope.skillsDir, "pdf", "SKILL.md");
+    const review = join(scope.skillsDir, "review", "SKILL.md");
+    await mkdir(dirname(pdf), { recursive: true });
+    await writeFile(pdf, "written by hand");
+    // What `sync` records for a skill it finds there. This one equals the source's.
+    await mkdir(dirname(review), { recursive: true });
+    await writeFile(review, SKILL_MD("review"));
+    const local = { source: "path:.agents/skills/review" };
+    await writeLockfile(scope.lockPath, {
+      version: 1,
+      skills: { review: local },
+      subagents: {},
+      plugins: {},
+    });
+
+    const result = await runInstall({ scope });
+
+    expect(await readFile(pdf, "utf-8")).toBe("written by hand");
+    expect(result.installed).toEqual([]);
+    expect(result.skillWarnings).toEqual([
+      expect.stringContaining('Skill "pdf"'),
+      expect.stringContaining('Skill "review"'),
+    ]);
+    expect((await loadLockfile(scope.lockPath))!.skills).toEqual({ review: local });
+  });
+
+  it("takes over a wildcard skill that an interrupted install left without a lock entry", async () => {
+    await ensureGitRepo();
+    await symlink("SKILL.md", join(repoDir, "pdf", "LINK.md"));
+    await exec("git", ["add", "."], { cwd: repoDir });
+    await exec("git", ["commit", "-m", "link"], { cwd: repoDir });
+    await writeFile(
+      join(projectRoot, "agents.toml"),
+      `version = 1\n\n[[skills]]\nname = "*"\nsource = "git:${repoDir}"\n`,
+    );
+    const scope = resolveScope("project", projectRoot);
+    await runInstall({ scope });
+    await rm(scope.lockPath);
+
+    const result = await runInstall({ scope });
+
+    expect(result.skillWarnings).toEqual([]);
+    expect((await loadLockfile(scope.lockPath))!.skills["pdf"]).toBeDefined();
+  });
+
   it("explicit entry wins over wildcard for same skill", async () => {
     // Explicit "pdf" entry + wildcard from same repo
     await writeFile(
