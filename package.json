@@ -29,7 +29,7 @@
     "node": ">=20"
   },
   "devDependencies": {
-    "@ast-grep/cli": "^0.44.1",
+    "@ast-grep/cli": "^0.51.4",
     "@oxlint/plugins": "1.98.0",
     "@types/node": "^25.2.1",
     "lint-staged": "^16.4.0",
